@@ -1,0 +1,15 @@
+{
+  "id": "atinl99/rex-tri-merge-export",
+  "title": "REX Tri Merge Export (LoRA merge + GGUF + Hub publish)",
+  "code_file": "rex_tri_merge_export.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

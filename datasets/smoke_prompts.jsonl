@@ -1,0 +1,12 @@
+{"role": "coder", "lang": "hinglish", "instruction": "Python me ek function likho jo list me duplicate items hata ke order preserve kare.", "input": ""}
+{"role": "coder", "lang": "hi", "instruction": "दो संख्याओं का GCD निकालने वाला Python फ़ंक्शन लिखें और संक्षेप में समझाएँ।", "input": ""}
+{"role": "coder", "lang": "hinglish", "instruction": "Ek SQL query likho jo employees table se department 'Sales' ke top 3 highest salary wale log dikhaye.", "input": ""}
+{"role": "coder", "lang": "hi", "instruction": "एक Python फ़ंक्शन लिखें जो किसी स्ट्रिंग में सबसे अधिक बार आने वाला अक्षर लौटाए।", "input": ""}
+{"role": "reasoner", "lang": "hi", "instruction": "एक दुकानदार ने 400 रुपये की वस्तु 25% लाभ पर बेची। विक्रय मूल्य क्या है? चरणबद्ध हल दें।", "input": ""}
+{"role": "reasoner", "lang": "hinglish", "instruction": "Agar 3 workers 6 din me kaam khatam karte hain, to 2 workers ko kitne din lagega? Step by step samjhao.", "input": ""}
+{"role": "reasoner", "lang": "hi", "instruction": "एक आयत की लंबाई 12 सेमी और चौड़ाई 5 सेमी है। उसका क्षेत्रफल और परिमाप निकालें।", "input": ""}
+{"role": "reasoner", "lang": "hinglish", "instruction": "Ek dukaan 20% discount ke baad ek item ₹640 me bechti hai. Discount se pehle price kya tha? Step by step batao.", "input": ""}
+{"role": "output", "lang": "hinglish", "instruction": "### User request\nPython me list reverse kaise karein?\n\n### Specialist outputs\n### Coder specialist output\n`list(reversed(items))` ya `items[::-1]` use karo; original list change nahi hoti.\n\nWrite the final, user-facing answer now.", "input": ""}
+{"role": "output", "lang": "hi", "instruction": "### User request\n8 कलमों की कीमत क्या होगी जब 5 कलमें 60 रुपये की हों?\n\n### Specialist outputs\n### Reasoner specialist notes\nएक कलम 60/5 = 12 रुपये, इसलिए 8 कलमें 8 × 12 = 96 रुपये।\n\nWrite the final, user-facing answer now.", "input": ""}
+{"role": "output", "lang": "hinglish", "instruction": "### User request\nRecursion ko simple words me explain karo.\n\n### Specialist outputs\n### Reasoner specialist notes\nRecursion means a function calling itself with a smaller input; a base case stops it.\n\nWrite the final, user-facing answer now.", "input": ""}
+{"role": "output", "lang": "hi", "instruction": "### User request\nSQL में LIMIT और OFFSET से pagination कैसे करें?\n\n### Specialist outputs\n### Coder specialist output\n`SELECT * FROM items ORDER BY id LIMIT 10 OFFSET 20;` पहले 20 rows छोड़कर अगले 10 rows लौटाता है।\n\nWrite the final, user-facing answer now.", "input": ""}

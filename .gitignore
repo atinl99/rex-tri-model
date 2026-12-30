@@ -1,0 +1,25 @@
+# Local secrets and runtime artifacts
+.env
+.env.*
+!.env.example
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Training / merge outputs
+out/
+outputs/
+checkpoints/
+adapter/
+merged/
+
+# HF Space local cache
+.gradio/

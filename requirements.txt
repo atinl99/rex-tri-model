@@ -1,0 +1,13 @@
+# Gradio Space / local-models runtime dependencies.
+# The router core, CLI and unit tests use only the Python standard library;
+# Pillow is needed when images are passed to the CLI/UI or local vision backend.
+gradio==5.49.1
+huggingface_hub>=0.33.5,<1.0
+pillow>=10.0
+# ZeroGPU / in-process Transformers mode (Mode C). PyTorch is preinstalled on
+# Hugging Face ZeroGPU Spaces; on your own GPU host install a matching CUDA
+# PyTorch separately instead of letting pip pull a CPU-only wheel.
+transformers==4.51.3
+tokenizers==0.21.4
+accelerate>=1.6,<2
+spaces==0.52.1

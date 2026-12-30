@@ -1,0 +1,21 @@
+name: rex-tri-model-tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests (stdlib only, no model downloads)
+        run: python -m unittest discover -s tests -v
+      - name: Byte-compile Python sources
+        run: python -m compileall -q rex_tri training kaggle app.py tests
