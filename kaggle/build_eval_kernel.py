@@ -52,13 +52,13 @@ import sys
 from pathlib import Path
 
 extra_prompts = ensure_dataset_file(
-    "smoke_prompts.jsonl", f"{DATASET_DIR}/smoke_prompts.jsonl"
+    "eval_prompts.jsonl", f"{DATASET_DIR}/eval_prompts.jsonl"
 )
 results = []
 for job in ROLES:
     role = job["role"]
     out_file = f"/kaggle/working/eval_{role}.json"
-    data_file = ensure_dataset_file(f"{role}_seed.jsonl", f"{DATASET_DIR}/{role}_seed.jsonl")
+    data_file = ensure_dataset_file(f"{role}_synth.jsonl", f"{DATASET_DIR}/{role}_synth.jsonl")
     cmd = [
         sys.executable, "/kaggle/working/evaluate_adapter.py",
         "--role", role,
@@ -66,6 +66,7 @@ for job in ROLES:
         "--adapter", job["adapter"],
         "--data", data_file,
         "--extra-prompts", extra_prompts,
+        "--eval-ratio", "0",
         "--output", out_file,
         "--max-new-tokens", str(MAX_NEW_TOKENS),
     ]
@@ -93,15 +94,16 @@ Path("/kaggle/working/summary.json").write_text(
     return [
         bn.cell(
             "markdown",
-            "# REX Tri-Model · Adapter smoke evaluation\n\n"
+            "# REX Tri-Model · Frozen eval generation\n\n"
             "Runs `training/evaluate_adapter.py` for Coder, Reasoner+Vision and "
-            "Output on the held-out seed row plus new smoke prompts. It writes raw "
-            "generations and descriptive statistics (`eval_<role>.json`, "
-            "`summary.json`).\n\n"
+            "Output on the frozen `eval_prompts.jsonl` benchmark (30 prompts per "
+            "role, 10 per language; `--eval-ratio 0` skips extra holdout rows). It "
+            "writes raw generations and descriptive statistics (`eval_<role>.json`, "
+            "`summary.json`); score them locally with `training/score_eval.py` "
+            "against the `check` fields in `eval_prompts.jsonl`.\n\n"
             "**Before running:** publish the three adapters to the Hugging Face Hub "
-            "and enable GPU T4 + Internet. This is a generation/plumbing check, not "
-            "a Hindi/Hinglish quality benchmark; seed and smoke prompts are tiny and "
-            "unreviewed.",
+            "and enable GPU T4 + Internet. The prompts are synthetic and "
+            "machine-checkable, not a native-speaker quality benchmark.",
         ),
         bn.cell("code", bn.PIP_INSTALL),
         bn.cell(
@@ -124,8 +126,8 @@ Path("/kaggle/working/summary.json").write_text(
         bn.cell(
             "code",
             bn.build_dataset_helper_cell(
-                ["smoke_prompts.jsonl"]
-                + [f"{job['role']}_seed.jsonl" for job in jobs]
+                ["eval_prompts.jsonl"]
+                + [f"{job['role']}_synth.jsonl" for job in jobs]
             ),
         ),
         bn.cell("code", config_cell),
@@ -136,8 +138,10 @@ Path("/kaggle/working/summary.json").write_text(
             "`eval_coder.json`, `eval_reasoner.json`, `eval_output.json` and "
             "`summary.json` contain the generated text and descriptive counts "
             "(including how often Hinglish outputs contained Devanagari, which the "
-            "prompt directive forbids). Review them manually before drawing any "
-            "conclusions.\n",
+            "prompt directive forbids). After downloading them, run "
+            "`python training/score_eval.py --dir <downloaded_dir> --prompts "
+            "datasets/eval_prompts.jsonl --output score_summary.json` for the "
+            "automatic check results; still review the raw text manually.\n",
         ),
     ]
 

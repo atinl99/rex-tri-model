@@ -2,7 +2,7 @@
 
 Roles and base checkpoints:
   coder    -> Qwen/Qwen2.5-Coder-3B-Instruct   (causal language model)
-  reasoner -> Qwen/Qwen2.5-VL-3B-Instruct      (multimodal model; text-only LoRA in v1)
+  reasoner -> Qwen/Qwen2.5-VL-3B-Instruct      (multimodal model; text-only LoRA)
   output   -> meta-llama/Llama-3.2-3B-Instruct (causal language model, gated on HF)
 
 Dataset: JSONL rows with string fields ``instruction``, optional ``input``,
@@ -521,7 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         "seed": args.seed,
         "data": str(Path(args.data)),
         "note": (
-            "Qwen2.5-VL was adapted on text-only instruction data in v1; the "
+            "Qwen2.5-VL was adapted on text-only instruction data; the "
             "vision tower was not fine-tuned. Validate image tasks separately."
             if is_vision
             else "Validate on a representative, separately curated held-out set."

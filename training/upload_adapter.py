@@ -159,9 +159,9 @@ def build_adapter_card(
     ]
     if role == "reasoner":
         lines.append(
-            "- **v1 is text-only LoRA:** the vision tower was not fine-tuned. "
-            "Image/OCR/chart behaviour comes from the base checkpoint and must be "
-            "validated separately."
+            "- **v2 remains a text-only LoRA:** the vision tower was not fine-tuned "
+            "and all training rows are text. Image/OCR/chart behaviour comes from "
+            "the base checkpoint and must be validated separately."
         )
     if role == "output":
         lines.append(
@@ -215,11 +215,13 @@ def build_adapter_card(
     lines += [
         "## Honest limitations",
         "",
-        "- **Smoke-test data, not a quality claim.** The default training run uses "
-        "11–12 synthetic seed rows per role for 120 steps to verify the pipeline. "
-        "It is not a Hindi/Hinglish benchmark and does not establish production "
-        "quality. Train on a larger, native-speaker-reviewed dataset and report "
-        "held-out metrics before making quality claims.",
+        "- **Synthetic data, not a quality claim.** The v2 training run used a "
+        "machine-verified synthetic corpus (354–583 rows per role; code/SQL "
+        "executed against tests, arithmetic answers computed in Python) for 140 "
+        "steps. It is still small, template-generated, and **not** reviewed by "
+        "native Hindi/Hinglish speakers. Passing train/eval loss on synthetic "
+        "rows is not a fluency or correctness benchmark; validate on a separate "
+        "reviewed dataset before production use.",
         "- Language scope is Hindi, Hinglish and English; other languages are out "
         "of scope for this adapter.",
         "- These are general-purpose open-weight models without built-in "

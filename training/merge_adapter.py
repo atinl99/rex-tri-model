@@ -80,9 +80,10 @@ def build_model_card(role: str, base_model: str, adapter: str) -> str:
         "## Licence and caveats\n\n"
         f"- Base model licence: **{licence}**. That licence applies to this merged "
         "model; review it before redistribution or commercial use.\n"
-        "- If this checkpoint was trained on the small seed files, it is a "
-        "pipeline smoke test, not a production-quality Hindi/Hinglish model. "
-        "Evaluate on a separate reviewed benchmark before deployment.\n"
+        "- This checkpoint was trained on a machine-verified synthetic corpus "
+        "(v2: 354–583 rows per role), not on native-speaker-reviewed data. It is "
+        "not a production-quality Hindi/Hinglish model; evaluate on a separate "
+        "reviewed benchmark before deployment.\n"
     )
 
 

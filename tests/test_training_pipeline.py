@@ -553,7 +553,7 @@ class CliTests(unittest.TestCase):
         self.assertIn("PeftModel.from_pretrained", coder)
         self.assertIn("train_loss=1.23", coder)
         self.assertIn("`eval_loss`: 1.45", coder)
-        self.assertIn("Smoke-test data, not a quality claim", coder)
+        self.assertIn("Synthetic data, not a quality claim", coder)
         self.assertIn("my-org/qwen-coder-3b-hindi-adapter", coder)
         self.assertNotIn("atinl99", coder.lower())
 

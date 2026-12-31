@@ -1,0 +1,58 @@
+{
+  "build": "v2-synthetic-verified",
+  "synthetic": true,
+  "native_speaker_reviewed": false,
+  "coder_verification": {
+    "python_tasks_verified": 50,
+    "sql_tasks_verified": 7,
+    "debug_tasks_verified": 4
+  },
+  "reasoner_templates": 20,
+  "reasoner_instances_per_template": 6,
+  "reasoner_math_rows_by_lang": {
+    "hi": 120,
+    "hinglish": 120,
+    "en": 120
+  },
+  "concept_rows": 48,
+  "direct_qa_rows": 21,
+  "files": {
+    "coder_synth.jsonl": {
+      "rows": 354,
+      "by_lang": {
+        "hi": 118,
+        "hinglish": 118,
+        "en": 118
+      },
+      "sha256": "11b4180e96d1c4ada0d614dbc16a8a2099e8b96d6f978c04edcd71861701979c"
+    },
+    "reasoner_synth.jsonl": {
+      "rows": 408,
+      "by_lang": {
+        "hi": 136,
+        "hinglish": 136,
+        "en": 136
+      },
+      "sha256": "94363e3cd141e282389747b749a207f4f463f533944bedef0baf4638b4222ae8"
+    },
+    "output_synth.jsonl": {
+      "rows": 583,
+      "by_lang": {
+        "hi": 197,
+        "hinglish": 192,
+        "en": 194
+      },
+      "sha256": "3e13fa41753a296c3fc577aa0a1a1060804a1badb3e7ceaff24fc1bd6f492c1a"
+    },
+    "eval_prompts.jsonl": {
+      "rows": 90,
+      "by_role": {
+        "coder": 30,
+        "reasoner": 30,
+        "output": 30
+      },
+      "sha256": "c1a103e7c30c57180452d1f593053ef5ba34dbd8de64b5f329db73782a706a3c"
+    }
+  },
+  "note": "Machine-consistency checks only (code/SQL executed, arithmetic computed, script purity checked). Not a native-speaker reviewed or human-curated benchmark."
+}

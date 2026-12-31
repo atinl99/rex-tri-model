@@ -37,7 +37,7 @@ TRAIN_ROLES = [
         "model_id": "Qwen/Qwen2.5-Coder-3B-Instruct",
         "adapter_suffix": "qwen-coder-3b-hindi-adapter",
         "merged_suffix": "qwen-coder-3b-hindi",
-        "data_file": "coder_seed.jsonl",
+        "data_file": "coder_synth.jsonl",
         "arch_note": (
             "Qwen2.5-Coder-3B-Instruct is ungated and strong at code generation, "
             "but it is released under the Qwen Research License (not Apache-2.0). "
@@ -54,7 +54,7 @@ TRAIN_ROLES = [
         "model_id": "Qwen/Qwen2.5-VL-3B-Instruct",
         "adapter_suffix": "qwen25-vl-3b-hindi-adapter",
         "merged_suffix": "qwen25-vl-3b-hindi",
-        "data_file": "reasoner_seed.jsonl",
+        "data_file": "reasoner_synth.jsonl",
         "arch_note": (
             "Qwen2.5-VL-3B-Instruct handles images and text; it is released under "
             "the Qwen Research License (Qwen2.5-VL-7B-Instruct is Apache-2.0, and "
@@ -71,7 +71,7 @@ TRAIN_ROLES = [
         "model_id": "meta-llama/Llama-3.2-3B-Instruct",
         "adapter_suffix": "llama-output-3b-hindi-adapter",
         "merged_suffix": "llama-output-3b-hindi",
-        "data_file": "output_seed.jsonl",
+        "data_file": "output_synth.jsonl",
         "arch_note": (
             "meta-llama/Llama-3.2-3B-Instruct is gated under the Llama 3.2 Community "
             "Licence: accept it on Hugging Face and use an HF token that can access "
@@ -211,20 +211,26 @@ def write_metadata(
 
 
 def build_dataset_helper_cell(files: list[str]) -> str:
-    """Return a cell that resolves mounted data files with an embedded seed fallback.
+    """Return a cell that resolves mounted data files with an embedded fallback.
 
     Kaggle occasionally starts a queued kernel without its attached dataset
     mounted (or mounts it under an unexpected folder). The helper first checks
     the expected path, then searches ``/kaggle/input`` by filename, and only
-    as a last resort writes the exact smoke-seed files embedded at build time
-    to a temp folder. For reviewed datasets, mount/attach your own file and
-    edit the path/config instead.
+    as a last resort writes the exact files embedded at build time to a temp
+    folder. Payloads are gzip-compressed + base64-encoded so the v2 synthetic
+    corpora stay small in the notebook JSON. For reviewed datasets, mount or
+    attach your own file and edit the path/config instead.
     """
+    import gzip
+
     payload = {
-        name: base64.b64encode((ROOT / "datasets" / name).read_bytes()).decode("ascii")
+        name: base64.b64encode(
+            gzip.compress((ROOT / "datasets" / name).read_bytes(), mtime=0)
+        ).decode("ascii")
         for name in files
     }
     return f'''import base64
+import gzip
 import tempfile
 from pathlib import Path
 
@@ -232,7 +238,7 @@ _FALLBACK_DATASETS = {payload!r}
 
 
 def ensure_dataset_file(name, preferred):
-    """Resolve a dataset file; fall back to an embedded seed only if not mounted."""
+    """Resolve a dataset file; fall back to an embedded copy only if not mounted."""
     preferred_path = Path(preferred)
     if preferred_path.is_file():
         return str(preferred_path)
@@ -249,10 +255,10 @@ def ensure_dataset_file(name, preferred):
     fallback_dir = Path(tempfile.gettempdir()) / "rex_fallback_data"
     fallback_dir.mkdir(parents=True, exist_ok=True)
     target = fallback_dir / name
-    target.write_bytes(base64.b64decode(_FALLBACK_DATASETS[name]))
+    target.write_bytes(gzip.decompress(base64.b64decode(_FALLBACK_DATASETS[name])))
     print(
         "WARNING:", name,
-        "was not found under /kaggle/input; using embedded smoke-seed fallback at",
+        "was not found under /kaggle/input; using embedded fallback at",
         target,
     )
     return str(target)
@@ -281,24 +287,27 @@ def build_training_notebook(
         "kernel. The generated metadata attaches it as a dataset source, so it "
         "mounts at `/kaggle/input/rex-tri-datasets/` (or edit `DATA` to point at "
         "another attached reviewed dataset). If the mount is missing at runtime, "
-        "the dataset helper falls back to the embedded smoke-seed rows.\n"
+        "the dataset helper falls back to the embedded copy of the JSONL file.\n"
         + hub_step
         + "3. Enable **GPU** and **Internet** in notebook settings.\n"
-        "4. Replace the seed rows with a native-speaker-reviewed dataset "
-        "(5,000-15,000 rows) before judging model quality. The seed files only "
-        "exercise the pipeline.\n"
+        "4. The v2 synthetic corpus (354-583 rows per role, machine-verified "
+        "code/SQL/arithmetic, synthetic templates) is still NOT native-speaker "
+        "reviewed. Replace it with a reviewed dataset (5,000-15,000 rows) before "
+        "judging model quality.\n"
     )
     config_cell = f'''ROLE = "{role}"
 MODEL_ID = "{spec["model_id"]}"
-# Mount datasets/coder_seed.jsonl etc. as a Kaggle Dataset named rex-tri-datasets,
+# Mount datasets/<role>_synth.jsonl as a Kaggle Dataset named rex-tri-datasets,
 # or point DATA at your own reviewed JSONL file. If the mount is missing, this
-# resolves the file under /kaggle/input or falls back to the embedded smoke seed.
+# resolves the file under /kaggle/input or falls back to the embedded copy.
 DATA = ensure_dataset_file(
     "{spec["data_file"]}",
     "/kaggle/input/{dataset_slug}/{spec["data_file"]}",
 )
 OUTPUT = "/kaggle/working/rex-{role}-hi"
-STEPS = 120          # raise to 300-800 once a real dataset is mounted
+# 140 steps x 8 grad-accum = 1,120 samples (~2-3 epochs on the v2 synthetic corpus).
+# Raise toward 300-800 steps once a larger reviewed dataset is mounted.
+STEPS = 140
 MAX_LENGTH = 1024
 BATCH_SIZE = 1
 GRAD_ACCUM = 8

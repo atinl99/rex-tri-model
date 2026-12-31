@@ -109,17 +109,18 @@ class NotebookBuilderTests(unittest.TestCase):
             self.assertIn("dataset source", text)
             self.assertIn("def ensure_dataset_file(name, preferred):", text)
             self.assertIn("_FALLBACK_DATASETS", text)
-            self.assertIn("using embedded smoke-seed fallback", text)
+            self.assertIn("using embedded fallback", text)
             self.assertIn(f'"{spec["data_file"]}"', text)
 
     def test_dataset_helper_embeds_exact_local_seed_bytes(self):
         import base64
+        import gzip
 
         for filename in ("coder_seed.jsonl", "smoke_prompts.jsonl"):
             source = builder.build_dataset_helper_cell([filename])
             compile(source, "<dataset_helper>", "exec")
             encoded = base64.b64encode(
-                (ROOT / "datasets" / filename).read_bytes()
+                gzip.compress((ROOT / "datasets" / filename).read_bytes(), mtime=0)
             ).decode("ascii")
             self.assertIn(encoded, source)
 
@@ -272,7 +273,8 @@ class NotebookBuilderTests(unittest.TestCase):
             self.assertIn("my-org/qwen-output-15b-hindi-adapter", text)
             self.assertIn("Qwen/Qwen2.5-1.5B-Instruct", text)
             self.assertIn("--extra-prompts", text)
-            self.assertIn("smoke_prompts.jsonl", text)
+            self.assertIn("eval_prompts.jsonl", text)
+            self.assertIn('"--eval-ratio", "0"', text)
             self.assertIn("def ensure_dataset_file(name, preferred):", text)
             self.assertIn("data_file = ensure_dataset_file", text)
             self.assertIn("extra_prompts = ensure_dataset_file", text)

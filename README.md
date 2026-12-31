@@ -26,7 +26,7 @@ deliverable.
 | Role | Base checkpoint | Licence / access | Artifacts | Serving |
 |---|---|---|---|---|
 | **Coder** | `Qwen/Qwen2.5-Coder-3B-Instruct` | Ungated; **Qwen Research License** | LoRA → merged HF + GGUF `Q4_K_M` | `llama.cpp`, vLLM |
-| **Reasoner + Vision** | `Qwen/Qwen2.5-VL-3B-Instruct` | Ungated; **Qwen Research License** | LoRA → merged HF only in v1 | vLLM / vision-capable HF runtime |
+| **Reasoner + Vision** | `Qwen/Qwen2.5-VL-3B-Instruct` | Ungated; **Qwen Research License** | LoRA → merged HF only (no GGUF) | vLLM / vision-capable HF runtime |
 | **Output / Orchestrator** | `meta-llama/Llama-3.2-3B-Instruct` | **Gated** (accept licence); Llama 3.2 Community Licence | LoRA → merged HF + GGUF `Q4_K_M` | `llama.cpp`, vLLM |
 
 > Licence note (checked against Hugging Face metadata): the two 3B Qwen defaults
@@ -49,11 +49,15 @@ deliverable.
 | **Reasoner + Vision** | [Atinl99/qwen25-vl-3b-hindi-adapter](https://huggingface.co/Atinl99/qwen25-vl-3b-hindi-adapter) | [Atinl99/qwen25-vl-3b-hindi](https://huggingface.co/Atinl99/qwen25-vl-3b-hindi) (HF only) | `Qwen/Qwen2.5-VL-3B-Instruct` (Qwen Research) |
 | **Output** | [Atinl99/qwen-output-15b-hindi-adapter](https://huggingface.co/Atinl99/qwen-output-15b-hindi-adapter) | [Atinl99/qwen-output-15b-hindi](https://huggingface.co/Atinl99/qwen-output-15b-hindi) (HF + Q4_K_M GGUF) | `Qwen/Qwen2.5-1.5B-Instruct` (Apache-2.0) |
 
-Seed/smoke data mirror:
+Dataset mirror:
 [Atinl99/rex-tri-datasets](https://huggingface.co/datasets/Atinl99/rex-tri-datasets)
-(synthetic pipeline-test rows only, not a quality dataset). Every published
-repo includes the inherited base `LICENSE` and a model card with the measured
-smoke-run metrics and limitations.
+holds the v2 machine-verified synthetic corpora (`coder_synth.jsonl`,
+`reasoner_synth.jsonl`, `output_synth.jsonl`), the frozen `eval_prompts.jsonl`
+(90 held-out prompts with machine checks), provenance `synth_manifest.json`
+and the earlier 11–12 row smoke seeds. All of it is synthetic and **not**
+native-speaker reviewed. Every published repo includes the inherited base
+`LICENSE` and a model card with measured v2 run metrics, frozen-eval results
+and limitations.
 
 **Live community demo (experimental):**
 [Atinl99/rex-tri-model on Hugging Face Spaces](https://huggingface.co/spaces/Atinl99/rex-tri-model)
@@ -73,87 +77,122 @@ _Last updated: 2026-12-31._
 - **Done and verified locally:** router, language detection, backends, CLI,
   in-process Transformers/ZeroGPU backend and runtime selection, Gradio Space
   app, training/evaluation/merge/upload scripts, Kaggle notebook +
-  eval-kernel builders, seed datasets, documentation, and **110 passing unit
-  tests** (stdlib `unittest` with mocked torch/transformers; no GPU or network
-  required; optional Pillow tests skip if absent). Earlier verification also
+  eval-kernel builders, v2 synthetic data builder, deterministic eval scorer,
+  datasets, documentation, and **124 passing unit tests** (stdlib `unittest`
+  with mocked torch/transformers; no GPU or network required; optional Pillow
+  tests skip if absent). Earlier verification also
   built the Gradio 5.49.1 UI in a clean temporary venv, tokenized every seed row
   with the real `Qwen/Qwen2.5-Coder-3B-Instruct` and
   `Qwen/Qwen2.5-VL-3B-Instruct` tokenizers with expected prompt masking, and
   fixed the real `transformers==4.51.3`
   `ProcessorMixin.apply_chat_template(tokenize=True)` crash on string content.
-- **Real Kaggle runs (T4, private, `atinl99`):**
-  - Training completed for all three roles on the 11–12 row smoke-seed files
-    (60 epochs; this is a pipeline smoke test, not a quality benchmark):
-    coder `Qwen2.5-Coder-3B` train_loss `0.0784` / eval_loss `3.817`;
-    reasoner `Qwen2.5-VL-3B` text-only LoRA train_loss `0.0548` / eval_loss
-    `6.360`; output `Qwen2.5-1.5B` (ungated `--output-family qwen-1.5b`)
-    train_loss `0.1175` / eval_loss `6.217`.
-  - Adapters are published public on Hugging Face with metrics, run config and
-    honest model cards: `Atinl99/qwen-coder-3b-hindi-adapter`,
-    `Atinl99/qwen25-vl-3b-hindi-adapter`,
-    `Atinl99/qwen-output-15b-hindi-adapter`.
-  - Merged repos — all three complete and verified on Hugging Face:
-    `Atinl99/qwen25-vl-3b-hindi` (22 files; all 8 safetensors shards =
-    7,509,335,752 bytes with index references all present;
-    config/tokenizer/processor/LICENSE; enriched card);
-    `Atinl99/qwen-coder-3b-hindi` (20 files; all 7 shards = 6,171,925,984
-    bytes, index refs all present, `model-q4_k_m.gguf` = 1,929,911,392 bytes,
-    config/tokenizer/LICENSE; enriched card); `Atinl99/qwen-output-15b-hindi`
-    (17 files; all 4 shards = 3,087,466,288 bytes, index refs all present,
-    `model-q4_k_m.gguf` = 986,055,040 bytes, config/tokenizer, base
-    Apache-2.0 LICENSE; enriched card).
-  - **Real adapter smoke evaluation completed** (`atinl99/rex-tri-eval`, GPU
-    T4): 5 generations per role (1 held-out seed row + 4 new smoke prompts; 2
-    Hindi, 3 Hinglish), 0 empty generations; raw generations and summary
-    (`eval_coder.json`, `eval_reasoner.json`, `eval_output.json`,
-    `summary.json`) were downloaded from the Kaggle kernel output and
-    inspected locally (work-only, not committed). This is a
-    plumbing/generation check, **not** a quality benchmark, and the observed
-    generations show serious quality limits:
-    - Coder produced plausible Python/SQL snippets in the expected script, but
-      some explanations were inaccurate or garbled and generated code was not
-      executed.
-    - Reasoner got some arithmetic right (₹500 for 25% profit on ₹400; 60 cm²
-      area and 34 cm perimeter) but also gave a wrong discount answer (20%
-      discount at ₹640 answered as ₹3200), degenerated into repeated tokens on
-      one Hinglish prompt, and answered one Hinglish prompt in English.
-    - Output responses were often incoherent or mixed-language distorted even
-      when the specialist notes contained usable facts; this adapter is not
-      ready as a reliable user-facing assistant.
-- **Provisioned remote:** private Kaggle dataset `atinl99/rex-tri-datasets`
-  (3 seed files + 12-prompt `smoke_prompts.jsonl` + README) and public HF
-  dataset <https://huggingface.co/datasets/Atinl99/rex-tri-datasets>.
-- **ZeroGPU Space live and smoke-tested (2026-12-31):**
+- **v2 synthetic data (machine-verified, NOT native-speaker reviewed):**
+  `training/build_synth_data.py` builds deterministic template corpora with
+  Python-computed answers. `coder_synth.jsonl` has 354 rows (118 per
+  language: 50 Python tasks with reference code executed against assertions,
+  7 SQL tasks executed in SQLite, 4 debugging fixes executed);
+  `reasoner_synth.jsonl` has 408 rows (136 per language: 20 arithmetic
+  templates x 6 instances with answers computed in Python + 16 concise
+  concept explanations); `output_synth.jsonl` has 583 rows in the exact
+  runtime Output prompt format built from the Coder/Reasoner rows + 21
+  direct-answer rows. The builder rejects replacement characters (U+FFFD),
+  duplicates, script violations (Devanagari in Hinglish/English rows) and
+  eval/train overlap. Frozen `eval_prompts.jsonl` holds 90 held-out prompts
+  (30 per role, 10 per language) with machine `check` fields; counts and
+  SHA-256 hashes are in `synth_manifest.json`. Kaggle
+  `atinl99/rex-tri-datasets` (v2) and HF
+  <https://huggingface.co/datasets/Atinl99/rex-tri-datasets> were updated;
+  downloaded eval generations had 0 replacement characters.
+- **Real Kaggle v2 training runs (GPU T4, private, `atinl99`; 140 steps,
+  grad-accum 8, lr 2e-4, QLoRA r=16):**
+
+  | Role | Base | Train / eval rows | Epochs | train_loss | eval_loss |
+  |---|---|---|---:|---:|---:|
+  | Coder | `Qwen/Qwen2.5-Coder-3B-Instruct` | 319 / 35 | 3.50 | 0.236 | 0.088 |
+  | Reasoner | `Qwen/Qwen2.5-VL-3B-Instruct` (text-only LoRA) | 367 / 41 | 3.04 | 0.188 | 0.178 |
+  | Output | `Qwen/Qwen2.5-1.5B-Instruct` (ungated `--output-family qwen-1.5b`) | 525 / 58 | 2.12 | 0.073 | 0.057 |
+
+  The eval split is an in-distribution synthetic holdout, so these losses show
+  fit to template data, **not** Hindi/Hinglish quality. (v1's 11–12-row
+  smoke-seed runs had train_loss/eval_loss 0.078/3.817, 0.055/6.360 and
+  0.118/6.217 — not comparable across different data.)
+- **v2 adapters republished** (public) with updated metrics, run config and
+  honest cards: `Atinl99/qwen-coder-3b-hindi-adapter` (v2 LoRA 120 MB),
+  `Atinl99/qwen25-vl-3b-hindi-adapter` (149 MB),
+  `Atinl99/qwen-output-15b-hindi-adapter` (74 MB).
+- **Frozen synthetic eval — v1 baseline vs v2 adapters**
+  (`atinl99/rex-tri-eval`, GPU T4; same 90-prompt `eval_prompts.jsonl`,
+  `--eval-ratio 0`; scored locally with `training/score_eval.py`):
+
+  | Role | Checks passed (v1 → v2) | Breakdown by check (v2) | Script OK (v1 → v2) | Degenerate (v1 → v2) |
+  |---|---|---|---|---|
+  | Coder | 29/30 → **28/30** | `code_python` 22/24, `code_sql` 6/6 | 30/30 → 30/30 | 0 → 0 |
+  | Reasoner | 25/30 → **29/30** | `number` 23/24, `keywords` 6/6 | 29/30 → 30/30 | 2 → 0 |
+  | Output | 25/30 → **24/30** | `contains` 24/24, `keywords` 0/6 | 29/30 → 24/30 | 2 → 0 |
+
+  What this actually says (read the caveats below):
+  - **Reasoner improved** on the automatic checks: `number` 19/24 → 23/24,
+    no repetition/degeneration flags, full script compliance; the one
+    remaining failure is an average slip (`65+55+49+63` summed to 222).
+  - **Coder did not improve**: the baseline was already 29/30 because the
+    base Qwen2.5-Coder-3B handles these simple tasks well; v2 failed the
+    debug prompt in Hindi and Hinglish because it returned only an
+    explanation without the requested code block. The checks are too easy
+    for a strong base coder and do not measure realistic code quality.
+  - **Output stayed weak/mixed**: `contains` passed 24/24 (mostly checking
+    that the answer already present in the specialist notes survived), with
+    no degeneration flags, but **script compliance dropped to 24/30** because
+    it copied English specialist notes verbatim for Hindi code requests, and
+    direct-Q&A keyword checks passed 0/6 (v1: 2/6). This adapter is not ready
+    as a reliable user-facing assistant.
+  - **The checks are lenient and automatic** (5 s code execution, expected
+    number present, required substring, coarse script check, repetition
+    heuristic). They do not measure fluency, tone, factuality or
+    native-speaker preference, and the prompts are synthetic. No quality
+    claim beyond these numbers is made.
+- **Merged repos refreshed from the v2 adapters and verified**
+  (`out/verify_hf_repos.py` → `ALL HF REPOS VERIFIED`; public, shard index
+  complete, base `LICENSE` present, v2 card with the frozen-eval section):
+  `Atinl99/qwen-coder-3b-hindi` (21 files; 7 shards = 6,171,925,984 bytes;
+  `model-q4_k_m.gguf` = 1,929,911,392 bytes),
+  `Atinl99/qwen25-vl-3b-hindi` (23 files; 8 shards = 7,509,335,752 bytes; no
+  GGUF), `Atinl99/qwen-output-15b-hindi` (18 files; 4 shards =
+  3,087,466,288 bytes; `model-q4_k_m.gguf` = 986,055,040 bytes).
+- **ZeroGPU Space:**
   [Atinl99/rex-tri-model](https://huggingface.co/spaces/Atinl99/rex-tri-model)
-  is public, runtime `RUNNING` with requested hardware `zero-a10g`, and startup
-  logs show all three merged repos loading and ZeroGPU packing 16.8 GB of model
-  tensors. Free accounts are limited to 2 ZeroGPU Spaces; the existing private
-  `Atinl99/rexintai` pilot was left untouched and the empty placeholder Space
-  `Atinl99/chat` (default README only, no `app.py`, created 2026-09-07) was
-  renamed to `Atinl99/rex-tri-model` (the old URL aliases to the new id). Two
-  public Gradio API smoke calls succeeded:
-  - Text code prompt (`hinglish`, auto route, asked to write a list-reverse
-    function): Coder 4.05 s + Output 1.71 s, 10.0 s round trip; returned a
-    plausible `reverse_list` snippet with a Hinglish explanation (code was not
-    executed).
-  - Synthetic image prompt (blue rectangle, red circle, green triangle):
-    Reasoner/Vision 3.09 s correctly listed all three shapes; Output 4.16 s
-    then produced incoherent, repetitive Hinglish text, matching the smoke-eval
-    limitation above. Image upload, preprocessing and the vision path are
-    validated end-to-end; this does not mean the Output model writes reliably.
-  - Quota note: each route is wrapped in one `@spaces.GPU(duration=60)` call;
-    on ZeroGPU RTX Pro 6000 hardware the 1.5 duration factor reserves about
-    90 s per call from the free 5 min/day GPU quota shared by ZeroGPU Spaces on
-    the account. Only these two calls were made for the checks.
-- **Not measured / limitations:** the seed rows remain 11–12 synthetic rows per
-  role; there is no native-speaker-reviewed Hindi/Hinglish benchmark, no
-  code-execution evaluation, no vision-instruction training for the Reasoner
-  adapter, and no production-readiness claim. Local llama.cpp generation was
-  smoke-tested only with the base Qwen2.5-1.5B Q4_K_M GGUF through the CLI
-  before fine-tuning; the published fine-tuned GGUFs were verified by size and
-  shard index but were not executed locally. Hugging Face Inference Providers
-  still cannot serve these custom fine-tunes (earlier token check returned 403
-  insufficient permissions), so Mode B needs a provider that hosts them.
+  is public with requested hardware `zero-a10g`; free accounts are limited to
+  2 ZeroGPU Spaces, so the existing private `Atinl99/rexintai` pilot was left
+  untouched and the empty placeholder Space `Atinl99/chat` (default README
+  only, no `app.py`, created 2026-09-07) was renamed to `Atinl99/rex-tri-model`
+  (the old URL aliases to the new id). v1 Space smoke tests (2026-12-31):
+  startup logs showed all three merged repos loading and ZeroGPU packing
+  16.8 GB of tensors; a Hinglish text code prompt returned a plausible
+  `reverse_list` snippet with a Hinglish explanation (Coder 4.05 s + Output
+  1.71 s, 10.0 s round trip); a synthetic image prompt had Reasoner/Vision
+  correctly list three shapes in 3.09 s and Output produce incoherent,
+  repetitive Hinglish in 4.16 s. **v2 redeploy (2026-12-31):** after the v2
+  weights and updated synthetic-data warning were uploaded (commit `e4a82e9`),
+  startup logs showed all three v2 merged repos loading and ZeroGPU packing
+  16.8 GB of tensors; one post-redeploy Hinglish text smoke call (`reverse`
+  function, auto route) succeeded in 7.2 s round trip — Coder 3.23 s (plausible
+  `reverse` snippet, not executed) and Output 0.88 s (coherent Hinglish
+  explanation). No image call was made on v2 (daily free ZeroGPU quota nearly
+  used by the v1 checks). Quota note: each route is wrapped in one
+  `@spaces.GPU(duration=60)` call; on ZeroGPU RTX Pro 6000 hardware the 1.5
+  duration factor reserves about 90 s per call from the free 5 min/day GPU
+  quota shared by ZeroGPU Spaces on the account.
+- **Not measured / limitations:** the v2 corpora are synthetic and
+  template-generated and there is no native-speaker-reviewed Hindi/Hinglish
+  benchmark; the frozen automatic eval has 30 prompts per role, lenient
+  checks and no human fluency/helpfulness rating; there is no image/vision
+  evaluation and no vision-instruction training for the Reasoner adapter (its
+  LoRA remains text-only); the published fine-tuned GGUFs were verified by
+  size and shard index but were not executed locally (local llama.cpp
+  generation was smoke-tested only with the base Qwen2.5-1.5B Q4_K_M GGUF
+  before fine-tuning); Hugging Face Inference Providers still cannot serve
+  these custom fine-tunes (earlier token check returned 403 insufficient
+  permissions), so Mode B needs a provider that hosts them. No
+  production-readiness claim is made.
 - **Accounts:** the existing `atinl99` Kaggle account (explicit
   `--allow-existing-account` opt-in), `Atinl99` HF user, and authorised
   `atinl99` GitHub account are used. No fake or second accounts were created.
@@ -223,7 +262,10 @@ deliverables/rex_tri_model/
 │   └── cli.py, __main__.py        # `python -m rex_tri ...`
 ├── training/
 │   ├── train_lora.py              # QLoRA for coder | reasoner | output (Kaggle/GPU)
-│   ├── evaluate_adapter.py        # held-out + smoke-prompt generation check
+│   ├── evaluate_adapter.py        # frozen-prompt + holdout generation harness
+│   ├── score_eval.py              # deterministic scorer for frozen eval checks
+│   ├── build_synth_data.py        # builds + verifies v2 synthetic corpora/eval set
+│   ├── synth_data/                # task specs, math templates, concepts, eval specs
 │   ├── merge_adapter.py           # merge LoRA, optional GGUF, optional Hub publish
 │   └── upload_adapter.py          # publish adapter + metrics + honest model card
 ├── kaggle/
@@ -231,12 +273,17 @@ deliverables/rex_tri_model/
 │   ├── build_eval_kernel.py       # generates the GPU adapter evaluation kernel
 │   └── kernels/                   # generated template kernels (re-run builder first)
 ├── datasets/
-│   ├── README.md                  # schema, alignment, data-quality requirements
-│   ├── coder_seed.jsonl           # 12 synthetic seed rows
-│   ├── reasoner_seed.jsonl        # 12 synthetic seed rows
-│   ├── output_seed.jsonl          # 11 synthetic seed rows (runtime prompt format)
-│   └── smoke_prompts.jsonl        # 12 role-tagged prompts for eval (hi + hinglish)
-├── tests/                         # 110 stdlib unit tests
+│   ├── README.md                  # schema, verification, limitations
+│   ├── coder_synth.jsonl          # 354 v2 synthetic verified rows
+│   ├── reasoner_synth.jsonl       # 408 v2 synthetic verified rows
+│   ├── output_synth.jsonl         # 583 v2 synthetic rows (runtime prompt format)
+│   ├── eval_prompts.jsonl         # 90 frozen held-out prompts + machine checks
+│   ├── synth_manifest.json        # build provenance, counts, SHA-256 hashes
+│   ├── coder_seed.jsonl           # 12 v1 smoke seed rows (kept for reference)
+│   ├── reasoner_seed.jsonl        # 12 v1 smoke seed rows
+│   ├── output_seed.jsonl          # 11 v1 smoke seed rows (runtime prompt format)
+│   └── smoke_prompts.jsonl        # 12 v1 role-tagged smoke prompts (hi + hinglish)
+├── tests/                         # 124 stdlib unit tests
 ├── .github/workflows/tests.yml    # CI: unit tests + byte-compile on push/PR
 ├── LICENSE                        # AGPL-3.0 (original code; models keep own licences)
 ├── .env.example                   # configuration reference (no secrets)
@@ -260,8 +307,12 @@ image data URLs, a fake OpenAI-compatible HTTP server, a mocked HF
 rules (with mocked torch/transformers), dataset validation (including a check
 that Hindi/Hinglish seed text is not mojibake-corrupted), label masking,
 processor string-content handling, smoke prompt validity, dry-run CLI,
-evaluation/upload helpers, merge/model-card validation, and generated Kaggle
-notebook/metadata structure (including attached dataset sources).
+evaluation/upload helpers, merge/model-card validation, v2 synthetic data
+generation/verification (Python execution, SQLite checks, script purity,
+eval/train disjointness, 90 frozen prompts) and the deterministic scorer
+(pass/fail code checks, Python timeout, SQL, numbers, keywords, degeneration),
+plus generated Kaggle notebook/metadata structure (including attached dataset
+sources and gzip-embedded fallback payloads).
 
 ## 2. Local serving and CLI
 
@@ -272,7 +323,7 @@ The merge kernels produce (actual Kaggle run uses the `qwen-1.5b` output family)
 - `qwen-coder-3b-hindi/model-q4_k_m.gguf` (Coder)
 - `qwen-output-15b-hindi/model-q4_k_m.gguf` (Output; `llama-output-3b-hindi/`
   for the default Llama-family template)
-- `qwen25-vl-3b-hindi/` merged HF vision checkpoint (Reasoner, not GGUF in v1)
+- `qwen25-vl-3b-hindi/` merged HF vision checkpoint (Reasoner; no GGUF export)
 
 Example commands (adjust paths/GPU flags to your host):
 
@@ -488,7 +539,7 @@ Copy-Item -Recurse $src $dst
 Set-Location $dst
 git init -b main
 git add .
-git commit -m "REX tri-model v1 (Hindi/Hinglish)"
+git commit -m "REX tri-model v2 (Hindi/Hinglish)"
 
 # 2. Create and push under the authorised atinl99 account
 gh repo create atinl99/rex-tri-model --public --source . --push
@@ -515,16 +566,19 @@ into the intended account (`kaggle config view`).
 ### 4a. Prepare datasets
 
 Create a **private Kaggle Dataset** with the slug `rex-tri-datasets` containing
-`coder_seed.jsonl`, `reasoner_seed.jsonl`, `output_seed.jsonl`, and
-`smoke_prompts.jsonl` from the `datasets/` folder (this workspace created
-`atinl99/rex-tri-datasets`; the HF mirror is
-<https://huggingface.co/datasets/Atinl99/rex-tri-datasets>). Replace the seeds
+`coder_synth.jsonl`, `reasoner_synth.jsonl`, `output_synth.jsonl`,
+`eval_prompts.jsonl` and `synth_manifest.json` from the `datasets/` folder
+(this workspace created `atinl99/rex-tri-datasets`; the HF mirror is
+<https://huggingface.co/datasets/Atinl99/rex-tri-datasets>). The v2 synthetic
+corpora are machine-verified but **not** native-speaker reviewed; replace them
 with reviewed Hindi/Hinglish data before judging quality; see
-[`datasets/README.md`](datasets/README.md) for schema, alignment and data-quality
-requirements. The generated training/eval `kernel-metadata.json` files attach
-`<kaggle_username>/rex-tri-datasets` as a dataset source, so the dataset must
-exist under that account/slug before you push the kernels (or edit
-`dataset_sources` and `DATA` to point at your own attached dataset).
+[`datasets/README.md`](datasets/README.md) for schema, verification and
+data-quality requirements. The generated training/eval `kernel-metadata.json`
+files attach `<kaggle_username>/rex-tri-datasets` as a dataset source, so the
+dataset must exist under that account/slug before you push the kernels (or
+edit `dataset_sources` and `DATA` to point at your own attached dataset).
+Each notebook embeds a gzip+base64 copy of its own JSONL file as a fallback if
+the mount is missing.
 
 ### 4b. Generate and push the kernels
 
@@ -583,16 +637,19 @@ the notebooks.
 What the kernels do:
 
 - **Training notebooks:** install pinned ML deps, write `train_lora.py`, run
-  QLoRA on the role dataset, save `adapter/`, `metrics.json` and `run_config.json`,
-  then optionally upload the adapter to `<hf_org>/<adapter_suffix>` (configurable
-  `PUSH_ADAPTER_TO`). The Reasoner is trained on text rows only in v1; its vision
+  QLoRA on the role dataset (v2 notebooks use the `*_synth.jsonl` corpora at
+  140 steps), save `adapter/`, `metrics.json` and `run_config.json`, then
+  optionally upload the adapter to `<hf_org>/<adapter_suffix>` (configurable
+  `PUSH_ADAPTER_TO`). The Reasoner is trained on text rows only; its vision
   tower is not fine-tuned.
 - **Eval notebook (`rex-tri-eval`):** installs the same pinned deps, writes
   `train_lora.py` + `evaluate_adapter.py`, loads each public adapter from the
-  Hub, and runs `evaluate_adapter.py` on the held-out seed row plus the new
-  `smoke_prompts.jsonl` prompts. It writes raw generations (`eval_<role>.json`)
-  and descriptive counts (`summary.json`) — a generation/plumbing check, not a
-  Hindi/Hinglish quality benchmark.
+  Hub, and runs `evaluate_adapter.py --eval-ratio 0 --extra-prompts
+  eval_prompts.jsonl` on the 30 frozen held-out prompts for each role. It
+  writes raw generations (`eval_<role>.json`) and descriptive counts
+  (`summary.json`); download them and run `training/score_eval.py --dir <dir>
+  --prompts datasets/eval_prompts.jsonl --output score_summary.json` for the
+  automatic check results. Not a native-speaker fluency benchmark.
 - **Merge notebooks (one per role):** pull the role adapter, merge it into its
   base checkpoint, write a model card with the inherited-licence note, shard
   merged weights at 1 GB (`--max-shard-size 1GB`), and for causal roles build
@@ -607,15 +664,19 @@ What the kernels do:
 
 ```powershell
 # Format/validation dry run (no GPU needed)
-python training/train_lora.py --role coder --data datasets/coder_seed.jsonl --output out/coder --dry-run
+python training/train_lora.py --role coder --data datasets/coder_synth.jsonl --output out/coder --dry-run
 
 # Real run on a T4-class CUDA GPU with a reviewed dataset
 python training/train_lora.py --role coder --data <reviewed.jsonl> --output out/coder `
   --steps 400 --max-length 1024 --batch-size 1 --grad-accum 8
 
-# Optional generation smoke check on the held-out row + new smoke prompts
+# Generation on the frozen eval prompts (add --eval-ratio 0 to skip holdout rows)
 python training/evaluate_adapter.py --role coder `
-  --adapter <hf_or_local_adapter> --output out/eval_coder.json
+  --adapter <hf_or_local_adapter> --data datasets/coder_synth.jsonl `
+  --extra-prompts datasets/eval_prompts.jsonl --eval-ratio 0 `
+  --output out/eval_coder.json
+python training/score_eval.py --role coder --eval-json out/eval_coder.json `
+  --prompts datasets/eval_prompts.jsonl --output out/score_coder.json
 
 # Publish adapter + metrics + honest model card to the Hub
 python training/upload_adapter.py --role coder `
@@ -633,8 +694,9 @@ python training/merge_adapter.py --role coder `
 Training notes:
 
 - QLoRA uses 4-bit NF4 (`bitsandbytes`), T4-class GPU required; you can pass
-  `--model-id`, `--steps`, `--max-length`, etc. `120` steps in the notebook is a
-  smoke-test value for the tiny seed data, not a recommended production schedule.
+  `--model-id`, `--steps`, `--max-length`, etc. The v2 notebooks use `140`
+  steps on the 354–583-row synthetic corpora (2–3.5 epochs). That is a small
+  synthetic schedule, not a recommended production training run.
 - The Output role base `meta-llama/Llama-3.2-3B-Instruct` is gated: accept the
   licence on Hugging Face and use a token with access. For an ungated fallback,
   run the builder with `--output-family qwen-1.5b` (used by the actual Kaggle
@@ -642,8 +704,9 @@ Training notes:
   suffix `qwen-output-15b-hindi*`. `Qwen/Qwen2.5-3B-Instruct` (Qwen Research
   Licence) is another causal drop-in with the same LoRA target module names.
 - `train_lora.py` applies the same system prompt + per-language directive format
-  as the runtime router; `output_seed.jsonl` rows also mirror the exact runtime
-  specialist-notes wrapper to avoid training-serving skew.
+  as the runtime router; `output_synth.jsonl` (and the legacy `output_seed.jsonl`)
+  rows mirror the exact runtime specialist-notes wrapper to avoid
+  training-serving skew.
 - Vision processor note: `transformers==4.51.3`'s
   `ProcessorMixin.apply_chat_template(tokenize=True)` crashes on plain-string
   message content (Qwen2.5-VL). `train_lora.py`/`evaluate_adapter.py` therefore
@@ -693,21 +756,26 @@ your actual namespace.
   Qwen checkpoints; Llama 3.2 Community Licence for the gated Output base).
   Check and comply with the applicable model licence before publishing merged
   weights or running a public service.
-- **Seed datasets** are synthetic examples for pipeline testing; replace them
-  with reviewed data that you have the right to use and redistribute.
+- **Synthetic datasets and eval prompts** (`*_synth.jsonl`, `eval_prompts.jsonl`,
+  `*_seed.jsonl`, `smoke_prompts.jsonl`) are released under CC0-1.0. They are
+  template-generated and not native-speaker reviewed; replace them with
+  reviewed data that you have the right to use and redistribute.
 
 ## Known limitations / next steps
 
-1. **Smoke-trained adapters are not quality models yet.** The real T4 eval
-   generated 5 non-empty completions per role, but the generations show wrong
-   answers, repeated-token degeneration and incoherent final responses (see
-   *Current verification status*). Train only after replacing seed data with
-   reviewer-checked Hindi/Hinglish examples and a frozen role-specific
-   evaluation set; then measure language compliance, executable code pass rate,
-   math/logic accuracy, image grounding and latency before making quality
-   claims or offering a production service.
-2. **Reasoner vision LoRA** is text-only in v1. Add image-grounded training rows
-   and evaluate Hindi OCR/chart/screenshot tasks separately.
+1. **v2 adapters are trained on synthetic data and are still not quality
+   models.** On 30 frozen prompts per role the v2 automatic checks passed
+   Coder 28/30 (v1 29/30), Reasoner 29/30 (v1 25/30) and Output 24/30 (v1
+   25/30); see *Current verification status* for the breakdown and caveats.
+   The checks are lenient, the corpus is template-generated and unreviewed by
+   native speakers, and Output still copies English notes verbatim for Hindi
+   requests and fails direct-Q&A keyword checks. Replace the synthetic corpus
+   with reviewer-checked Hindi/Hinglish examples, expand the benchmark
+   (fluency, factuality, hallucination/abstention, safety, realistic code
+   execution) and report human-rated results before making quality claims or
+   offering a production service.
+2. **Reasoner vision LoRA** is text-only in v2 as well. Add image-grounded
+   training rows and evaluate Hindi OCR/chart/screenshot tasks separately.
 3. **Heuristic router** can miss unusual phrasings; use `--task` overrides or
    evolve `plan_route` with tests. It is deterministic and testable, not a
    semantic classifier.
@@ -724,7 +792,7 @@ your actual namespace.
    replica. For heavier community traffic, scale the three backend endpoints
    (Mode A) and raise or remove the Space concurrency limit; the router itself
    is stateless per request.
-6. **No live web/tool research:** v1 sends prompts only to the three models (no
+6. **No live web/tool research:** the runtime sends prompts only to the three models (no
    browser, search, calculator tool or citation retrieval). Add retrieval in front
    of the router and evaluate grounded answers if verifiable web research is
    required.
