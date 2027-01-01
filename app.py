@@ -100,10 +100,12 @@ with gr.Blocks(title="REX Tri-Model (Hindi / Hinglish)") as demo:
         "Three small open-weight models work in sequence and hand notes to each "
         "other. The Output model always writes the final answer in **Hindi**, "
         "**Hinglish** or **English**.\n\n"
-        "_Experimental demo: the published adapters were trained on a synthetic, "
-        "machine-verified corpus that is not native-speaker reviewed. They can "
-        "still produce incomplete, wrong or incoherent answers. Treat responses "
-        "as previews, not verified product advice._"
+        "_Experimental demo (v3): the published adapters were trained on a "
+        "synthetic, machine-verified corpus that is not native-speaker reviewed. "
+        "They can still produce incomplete, wrong or incoherent answers, and "
+        "the small pre-model safety filter is a pattern heuristic, not a "
+        "safety guarantee. Treat responses as previews, not verified product "
+        "advice._"
     )
     with gr.Row():
         with gr.Column(scale=3):

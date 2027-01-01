@@ -129,6 +129,16 @@ class ScorerTests(unittest.TestCase):
                 "Pehle unit price nikalo, phir total multiply karo aur final answer likho."
             )
         )
+        # Normal Hindi explanations with repeated Devanagari function words
+        # (e.g. "हैं जबकि ... में") must not fake repeated n-grams.
+        hindi = (
+            "Python में list और tuple में इसलिए अंतर है:\n"
+            "1. list में elements order-dependent होते हैं जबकि tuple में order-independent होते हैं।\n"
+            "2. list में size fixed होता है जबकि tuple में size variable होता है।\n"
+            "3. list में insert, remove और append चरण चल सकते हैं जबकि tuple में चरण नहीं।\n"
+            "4. list में elements mutable होते हैं जबकि tuple में immutable होते हैं।"
+        )
+        self.assertFalse(scorer.is_degenerate(hindi))
 
     def test_python_check_pass_and_fail(self):
         gen = "Here is the code:\n```python\ndef add(a, b):\n    return a + b\n```\nDone."

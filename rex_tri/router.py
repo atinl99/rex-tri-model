@@ -25,6 +25,7 @@ from typing import Any, Mapping
 from .backends import Backend, image_reference_to_data_url
 from .config import ROLES, RoleConfig
 from .language import LANGUAGE_DIRECTIVES, LANGUAGE_LABELS, resolve_language
+from .safety import guard_prompt
 
 TASK_CHOICES: tuple[str, ...] = ("auto", "coder", "reasoner", "output", "all")
 
@@ -82,6 +83,8 @@ class RoutePlan:
     run_coder: bool
     reason: str
     image_first: bool
+    safety_blocked: bool = False
+    safety_category: str = ""
 
 
 @dataclass(frozen=True)
@@ -108,16 +111,20 @@ class TriResult:
     steps: tuple[StepTrace, ...]
 
     def to_dict(self) -> dict[str, Any]:
+        route: dict[str, Any] = {
+            "run_coder": self.plan.run_coder,
+            "run_reasoner": self.plan.run_reasoner,
+            "image_first": self.plan.image_first,
+            "reason": self.plan.reason,
+        }
+        if self.plan.safety_blocked:
+            route["safety_blocked"] = True
+            route["safety_category"] = self.plan.safety_category
         return {
             "answer": self.answer,
             "language": self.language,
             "language_label": LANGUAGE_LABELS[self.language],
-            "route": {
-                "run_coder": self.plan.run_coder,
-                "run_reasoner": self.plan.run_reasoner,
-                "image_first": self.plan.image_first,
-                "reason": self.plan.reason,
-            },
+            "route": route,
             "steps": [step.to_dict() for step in self.steps],
         }
 
@@ -196,9 +203,12 @@ class TriModelRouter:
         self,
         backend: Backend,
         roles: Mapping[str, RoleConfig] | None = None,
+        *,
+        safety: bool = True,
     ):
         self.backend = backend
         self.roles: dict[str, RoleConfig] = dict(roles or ROLES)
+        self.safety = safety
         required = ("coder", "reasoner", "output")
         missing = [role for role in required if role not in self.roles]
         if missing:
@@ -254,6 +264,24 @@ class TriModelRouter:
             raise ValueError("Prompt must not be empty.")
         plan = plan_route(prompt, has_image=bool(image), language=language, task=task)
         image_url = image_reference_to_data_url(image) if image else None
+        if self.safety:
+            decision = guard_prompt(prompt, plan.language)
+            if decision.blocked:
+                blocked_plan = RoutePlan(
+                    language=plan.language,
+                    run_reasoner=False,
+                    run_coder=False,
+                    reason=f"safety guardrail: {decision.category}",
+                    image_first=False,
+                    safety_blocked=True,
+                    safety_category=decision.category,
+                )
+                return TriResult(
+                    answer=decision.refusal,
+                    language=plan.language,
+                    plan=blocked_plan,
+                    steps=(),
+                )
         directive = LANGUAGE_DIRECTIVES[plan.language]
         steps: list[StepTrace] = []
         notes: dict[str, str] = {}

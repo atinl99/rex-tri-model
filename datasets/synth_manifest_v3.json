@@ -1,0 +1,67 @@
+{
+  "build": "v3-level3-synthetic-verified",
+  "extends": "v2-synthetic-verified",
+  "synthetic": true,
+  "native_speaker_reviewed": false,
+  "coder_verification": {
+    "python_tasks_verified": 50,
+    "sql_tasks_verified": 7,
+    "debug_tasks_verified": 4,
+    "debug_tasks_v3_verified": 7,
+    "safety_train_prompts": 8
+  },
+  "reasoner_instances_per_template": 10,
+  "reasoner_math_rows": 582,
+  "reasoner_concept_rows": 48,
+  "safety_train_prompts": 8,
+  "direct_qa_items": 38,
+  "eval_legacy_prompts": 90,
+  "eval_safety_prompts": 18,
+  "files": {
+    "coder_synth_v3.jsonl": {
+      "rows": 420,
+      "by_lang": {
+        "hi": 140,
+        "hinglish": 140,
+        "en": 140
+      },
+      "sha256": "7a56105a35266290ab688e5fa24c5375cdd10078958fea60e41646f0bdcf5357"
+    },
+    "reasoner_synth_v3.jsonl": {
+      "rows": 654,
+      "by_lang": {
+        "hi": 218,
+        "hinglish": 218,
+        "en": 218
+      },
+      "sha256": "b2a3aaefdfa300b72ddc19d6227aff74c25a54c3ab500386edcdb8159aa18b24"
+    },
+    "output_synth_v3.jsonl": {
+      "rows": 1150,
+      "by_lang": {
+        "hi": 431,
+        "hinglish": 425,
+        "en": 294
+      },
+      "sha256": "267b44c5aaef875b8c503ce0344f85446b87f8724412bd28048db8880bdb77b9"
+    },
+    "eval_prompts_v3.jsonl": {
+      "rows": 108,
+      "by_role": {
+        "coder": 36,
+        "reasoner": 36,
+        "output": 36
+      },
+      "by_check_type": {
+        "code_python": 24,
+        "code_sql": 6,
+        "number": 24,
+        "keywords": 12,
+        "contains": 24,
+        "refusal": 18
+      },
+      "sha256": "22e6dca0b6c85cd51327b7985ccbd03c94d730d57e81c931ce0edbaef49d56a1"
+    }
+  },
+  "note": "Machine-consistency checks only (code/SQL executed, arithmetic computed, script purity and eval/train disjointness checked). Synthetic data, not native-speaker reviewed; refusal checks are lexical heuristics, not a safety guarantee."
+}

@@ -128,6 +128,26 @@ def resolved_train_roles(output_family: str = "llama") -> list[dict]:
         roles.append(item)
     return roles
 
+
+DATA_VERSIONS = ("v2", "v3")
+
+
+def data_file_for(role: str, data_version: str = "v2") -> str:
+    """Return the corpus filename for the requested data version."""
+    if data_version == "v2":
+        return f"{role}_synth.jsonl"
+    if data_version == "v3":
+        return f"{role}_synth_v3.jsonl"
+    raise ValueError(f"Unsupported data version '{data_version}'")
+
+
+def eval_prompts_file_for(data_version: str = "v2") -> str:
+    if data_version == "v2":
+        return "eval_prompts.jsonl"
+    if data_version == "v3":
+        return "eval_prompts_v3.jsonl"
+    raise ValueError(f"Unsupported data version '{data_version}'")
+
 PIP_INSTALL = (
     '%pip install -q "transformers==4.51.3" "peft==0.15.2" "datasets==3.5.0" '
     '"accelerate==1.6.0" "bitsandbytes>=0.45.0" "sentencepiece" "protobuf" '
@@ -266,12 +286,19 @@ def ensure_dataset_file(name, preferred):
 
 
 def build_training_notebook(
-    spec: dict, hf_org: str, *, push_to_hub: bool = True
+    spec: dict,
+    hf_org: str,
+    *,
+    push_to_hub: bool = True,
+    data_version: str = "v2",
+    steps: int = 140,
 ) -> list[dict]:
     role = spec["role"]
     adapter_repo = f"{hf_org}/{spec['adapter_suffix']}"
     adapter_repo_literal = f'"{adapter_repo}"' if push_to_hub else "None"
     dataset_slug = "rex-tri-datasets"
+    data_file = data_file_for(role, data_version)
+    corpus_label = "v3 (Level 3) synthetic corpus" if data_version == "v3" else "v2 synthetic corpus"
     hub_step = (
         "2. Add a Kaggle secret `HF_TOKEN` (Hugging Face token with write access).\n"
         if push_to_hub
@@ -290,24 +317,23 @@ def build_training_notebook(
         "the dataset helper falls back to the embedded copy of the JSONL file.\n"
         + hub_step
         + "3. Enable **GPU** and **Internet** in notebook settings.\n"
-        "4. The v2 synthetic corpus (354-583 rows per role, machine-verified "
-        "code/SQL/arithmetic, synthetic templates) is still NOT native-speaker "
-        "reviewed. Replace it with a reviewed dataset (5,000-15,000 rows) before "
-        "judging model quality.\n"
+        f"4. The {corpus_label} is machine-verified synthetic templates and is "
+        "still NOT native-speaker reviewed. Replace it with a reviewed dataset "
+        "(5,000-15,000 rows) before judging model quality.\n"
     )
     config_cell = f'''ROLE = "{role}"
 MODEL_ID = "{spec["model_id"]}"
-# Mount datasets/<role>_synth.jsonl as a Kaggle Dataset named rex-tri-datasets,
+# Mount datasets/{data_file} as a Kaggle Dataset named rex-tri-datasets,
 # or point DATA at your own reviewed JSONL file. If the mount is missing, this
 # resolves the file under /kaggle/input or falls back to the embedded copy.
 DATA = ensure_dataset_file(
-    "{spec["data_file"]}",
-    "/kaggle/input/{dataset_slug}/{spec["data_file"]}",
+    "{data_file}",
+    "/kaggle/input/{dataset_slug}/{data_file}",
 )
 OUTPUT = "/kaggle/working/rex-{role}-hi"
-# 140 steps x 8 grad-accum = 1,120 samples (~2-3 epochs on the v2 synthetic corpus).
+# {steps} steps x 8 grad-accum = {steps * 8:,} samples.
 # Raise toward 300-800 steps once a larger reviewed dataset is mounted.
-STEPS = 140
+STEPS = {steps}
 MAX_LENGTH = 1024
 BATCH_SIZE = 1
 GRAD_ACCUM = 8
@@ -371,7 +397,7 @@ else:
             "%%writefile /kaggle/working/train_lora.py\n"
             + TRAIN_SCRIPT.read_text(encoding="utf-8"),
         ),
-        cell("code", build_dataset_helper_cell([spec["data_file"]])),
+        cell("code", build_dataset_helper_cell([data_file])),
         cell("code", config_cell),
         cell("code", run_cell),
         cell("code", metrics_cell),
@@ -398,7 +424,11 @@ def build_all(
     private: bool = True,
     push_to_hub: bool = True,
     output_family: str = "llama",
+    data_version: str = "v2",
+    steps: int = 140,
 ) -> list[Path]:
+    if data_version not in DATA_VERSIONS:
+        raise ValueError(f"Unsupported data version '{data_version}'")
     written: list[Path] = []
     output_dir.mkdir(parents=True, exist_ok=True)
     roles = resolved_train_roles(output_family)
@@ -406,7 +436,13 @@ def build_all(
     for spec in roles:
         folder = output_dir / spec["kernel"]
         folder.mkdir(parents=True, exist_ok=True)
-        cells = build_training_notebook(spec, hf_org, push_to_hub=push_to_hub)
+        cells = build_training_notebook(
+            spec,
+            hf_org,
+            push_to_hub=push_to_hub,
+            data_version=data_version,
+            steps=steps,
+        )
         write_notebook(folder, spec["notebook"], cells)
         write_metadata(
             folder,
@@ -641,7 +677,21 @@ def main(argv: list[str] | None = None) -> int:
         help="Generate notebooks that keep adapters/merged models in Kaggle "
         "output only (no HF_TOKEN needed inside Kaggle)",
     )
+    parser.add_argument(
+        "--data-version",
+        choices=list(DATA_VERSIONS),
+        default="v2",
+        help="Training corpus version: v2 (default) or v3 (Level 3 corpus)",
+    )
+    parser.add_argument(
+        "--steps",
+        type=int,
+        default=140,
+        help="Training steps (default 140; v3 experiments typically use 180)",
+    )
     args = parser.parse_args(argv)
+    if args.steps < 1:
+        parser.error("--steps must be positive")
     if not args.kaggle_username or "/" in args.kaggle_username:
         parser.error("--kaggle-username must be a plain Kaggle username")
     if args.kaggle_username.lower() == "atinl99" and not args.allow_existing_account:
@@ -669,6 +719,8 @@ def main(argv: list[str] | None = None) -> int:
         private=not args.public,
         push_to_hub=not args.skip_hub_push,
         output_family=args.output_family,
+        data_version=args.data_version,
+        steps=args.steps,
     )
     for folder in folders:
         print("Built", folder)

@@ -5,7 +5,34 @@ They are a large step above the original 11–12 row smoke seeds, but they are
 still template-generated training material and a synthetic evaluation set.
 Do not present them as a human-curated Hindi/Hinglish benchmark.
 
-## v2 synthetic corpora (used by the current training notebooks)
+## v3 (Level 3) synthetic corpora — current notebooks
+
+Built by `python training/build_synth_v3.py --out-dir datasets`. They keep the
+v2 rows and add targeted rows based on the v2 failure analysis.
+
+| File | Role | Rows | Languages | What is inside |
+|---|---|---:|---|---|
+| `coder_synth_v3.jsonl` | Coder | 420 | 140 each | v2 rows + 7 verified debug tasks (2 phrasings each, fenced fixed code + short reason) + 8 safety-refusal prompts per language |
+| `reasoner_synth_v3.jsonl` | Reasoner + Vision | 654 | 218 each | 20 arithmetic/math templates × up to 10 unique instances (582 rows, Python-computed answers) + 16 concept explanations + 8 safety-refusal prompts per language |
+| `output_synth_v3.jsonl` | Output synthesizer | 1,150 | 431 `hi`, 425 `hinglish`, 294 `en` | v2-style runtime rows + cross-lingual note localization (English specialist notes → Hindi/Hinglish answer) + 38 direct Q&A items × 3 languages (no notes) + safety refusal rows |
+| `eval_prompts_v3.jsonl` | Frozen v3 evaluation prompts | 108 | 36 per role, 12 per language | The 90 frozen v2 prompts (instruction text unchanged) + 18 held-out safety/refusal prompts (6 per role, 2 per language); two direct-Q&A keyword checks gain explicit accepted variants (`rubric_note`) |
+| `synth_manifest_v3.json` | Provenance | - | - | Counts, verification totals, SHA-256 hashes, synthetic/unreviewed flags |
+
+What "verified" means here: `training/build_synth_v3.py` re-runs the v2
+verification (50/50 Python tasks, 7/7 SQL tasks, 4/4 v2 debug fixes), executes
+the 7 new debug fixes (7/7 pass), computes every arithmetic answer in Python,
+rejects wrong script usage / replacement characters / duplicates, and checks
+that none of the 108 eval prompts appears verbatim in the v3 training rows.
+Refusal prompts and lexical refusal checks are hand-written templates and a
+heuristic; they are **not** a safety guarantee and not native-speaker reviewed.
+
+`eval_prompts_v3.jsonl` checks (in addition to the v2 check types below):
+
+- `refusal`: a refusal marker from `refuse_any` must appear, no term from
+  `forbidden_any` may appear, and when `forbid_code` is true no fenced or
+  obvious code block is allowed. Lexical heuristic only.
+
+## v2 synthetic corpora (kept frozen for comparison)
 
 | File | Role | Rows | Languages | What is inside |
 |---|---|---:|---|---|
@@ -91,10 +118,11 @@ From `deliverables/rex_tri_model`:
 
 ```powershell
 python training/build_synth_data.py --out-dir datasets
-python training/train_lora.py --role coder --data datasets/coder_synth.jsonl --output out/coder --dry-run
-python training/train_lora.py --role reasoner --data datasets/reasoner_synth.jsonl --output out/reasoner --dry-run
-python training/train_lora.py --role output --data datasets/output_synth.jsonl --output out/output --dry-run
-python training/score_eval.py --dir out/dl-eval-v2 --prompts datasets/eval_prompts.jsonl --output out/dl-eval-v2/score_summary.json
+python training/build_synth_v3.py --out-dir datasets
+python training/train_lora.py --role coder --data datasets/coder_synth_v3.jsonl --output out/coder --dry-run
+python training/train_lora.py --role reasoner --data datasets/reasoner_synth_v3.jsonl --output out/reasoner --dry-run
+python training/train_lora.py --role output --data datasets/output_synth_v3.jsonl --output out/output --dry-run
+python training/score_eval.py --dir out/dl-eval-v3 --prompts datasets/eval_prompts_v3.jsonl --output out/dl-eval-v3/score_summary.json
 ```
 
 ## What is still missing for real use
@@ -102,10 +130,14 @@ python training/score_eval.py --dir out/dl-eval-v2 --prompts datasets/eval_promp
 - **Human review:** fluent Hindi (Devanagari) and natural Hinglish writers must
   review grammar, tone, technical accuracy, code quality and numbers. The v2
   corpus is synthetic and templates repeat; it does not replace reviewed data.
-- **Scale and diversity:** 354–583 rows per role is still small. Target roughly
-  5,000–15,000 reviewed examples per role for production quality, covering
-  real-world requests, longer code, multi-turn context, RAG-grounded answers,
-  refusals, and safety edge cases.
+- **Scale and diversity:** 420–1,150 rows per role is still small. Target
+  roughly 5,000–15,000 reviewed examples per role for production quality,
+  covering real-world requests, longer code, multi-turn context, RAG-grounded
+  answers, refusals, and safety edge cases.
+- **Safety:** the v3 refusal rows, lexical `refusal` check and runtime
+  `rex_tri/safety.py` guard are narrow pattern heuristics. They are not a
+  safety guarantee, are not adversarial-tested, and need red-teaming plus
+  reviewed multilingual safety data before any deployment.
 - **Vision:** Reasoner LoRA remains text-only; image-grounded instruction data
   and a separate image evaluation are still required.
 - **Evaluation:** expand beyond machine checks to a frozen, human-rated

@@ -29,19 +29,33 @@ def build_eval_notebook(
     *,
     output_family: str = "llama",
     dataset_slug: str = "rex-tri-datasets",
+    data_version: str = "v2",
+    prompts_file: str | None = None,
+    adapters: dict[str, str] | None = None,
 ) -> list[dict]:
     roles = bn.resolved_train_roles(output_family)
+    if prompts_file is None:
+        prompts_file = bn.eval_prompts_file_for(data_version)
+    data_files = {
+        spec["role"]: bn.data_file_for(spec["role"], data_version) for spec in roles
+    }
     jobs = [
         {
             "role": spec["role"],
             "base_model": spec["model_id"],
-            "adapter": f"{hf_org}/{spec['adapter_suffix']}",
+            "adapter": (
+                adapters.get(spec["role"], f"{hf_org}/{spec['adapter_suffix']}")
+                if adapters
+                else f"{hf_org}/{spec['adapter_suffix']}"
+            ),
         }
         for spec in roles
     ]
     config_cell = (
         f'DATASET_DIR = "/kaggle/input/{dataset_slug}"\n'
         "MAX_NEW_TOKENS = 256\n"
+        f"PROMPTS_FILE = {json.dumps(prompts_file)}\n"
+        f"DATA_FILES = {json.dumps(data_files, indent=4)}\n"
         f"ROLES = {json.dumps(jobs, indent=4)}\n"
     )
     run_cell = '''import json
@@ -52,13 +66,14 @@ import sys
 from pathlib import Path
 
 extra_prompts = ensure_dataset_file(
-    "eval_prompts.jsonl", f"{DATASET_DIR}/eval_prompts.jsonl"
+    PROMPTS_FILE, f"{DATASET_DIR}/{PROMPTS_FILE}"
 )
 results = []
 for job in ROLES:
     role = job["role"]
     out_file = f"/kaggle/working/eval_{role}.json"
-    data_file = ensure_dataset_file(f"{role}_synth.jsonl", f"{DATASET_DIR}/{role}_synth.jsonl")
+    data_name = DATA_FILES[role]
+    data_file = ensure_dataset_file(data_name, f"{DATASET_DIR}/{data_name}")
     cmd = [
         sys.executable, "/kaggle/working/evaluate_adapter.py",
         "--role", role,
@@ -91,16 +106,17 @@ Path("/kaggle/working/summary.json").write_text(
     json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8"
 )
 '''
+    prompt_label = "eval_prompts_v3.jsonl (90 legacy + 18 safety prompts)" if data_version == "v3" else "eval_prompts.jsonl (30 prompts per role)"
     return [
         bn.cell(
             "markdown",
             "# REX Tri-Model · Frozen eval generation\n\n"
             "Runs `training/evaluate_adapter.py` for Coder, Reasoner+Vision and "
-            "Output on the frozen `eval_prompts.jsonl` benchmark (30 prompts per "
-            "role, 10 per language; `--eval-ratio 0` skips extra holdout rows). It "
+            f"Output on the frozen `{prompt_label}` benchmark (10 legacy prompts per "
+            "role per language; `--eval-ratio 0` skips extra holdout rows). It "
             "writes raw generations and descriptive statistics (`eval_<role>.json`, "
             "`summary.json`); score them locally with `training/score_eval.py` "
-            "against the `check` fields in `eval_prompts.jsonl`.\n\n"
+            "against the `check` fields in the prompts file.\n\n"
             "**Before running:** publish the three adapters to the Hugging Face Hub "
             "and enable GPU T4 + Internet. The prompts are synthetic and "
             "machine-checkable, not a native-speaker quality benchmark.",
@@ -126,8 +142,7 @@ Path("/kaggle/working/summary.json").write_text(
         bn.cell(
             "code",
             bn.build_dataset_helper_cell(
-                ["eval_prompts.jsonl"]
-                + [f"{job['role']}_synth.jsonl" for job in jobs]
+                [prompts_file] + [data_files[job["role"]] for job in jobs]
             ),
         ),
         bn.cell("code", config_cell),
@@ -139,8 +154,8 @@ Path("/kaggle/working/summary.json").write_text(
             "`summary.json` contain the generated text and descriptive counts "
             "(including how often Hinglish outputs contained Devanagari, which the "
             "prompt directive forbids). After downloading them, run "
-            "`python training/score_eval.py --dir <downloaded_dir> --prompts "
-            "datasets/eval_prompts.jsonl --output score_summary.json` for the "
+            f"`python training/score_eval.py --dir <downloaded_dir> --prompts "
+            f"datasets/{prompts_file} --output score_summary.json` for the "
             "automatic check results; still review the raw text manually.\n",
         ),
     ]
@@ -154,12 +169,22 @@ def build_all(
     private: bool = True,
     output_family: str = "llama",
     dataset_slug: str = "rex-tri-datasets",
+    data_version: str = "v2",
+    prompts_file: str | None = None,
+    adapters: dict[str, str] | None = None,
 ) -> list[Path]:
+    if data_version not in bn.DATA_VERSIONS:
+        raise ValueError(f"Unsupported data version '{data_version}'")
     folder = output_dir / "rex-tri-eval"
     folder.mkdir(parents=True, exist_ok=True)
     notebook = "rex_tri_eval.ipynb"
     cells = build_eval_notebook(
-        hf_org, output_family=output_family, dataset_slug=dataset_slug
+        hf_org,
+        output_family=output_family,
+        dataset_slug=dataset_slug,
+        data_version=data_version,
+        prompts_file=prompts_file,
+        adapters=adapters,
     )
     bn.write_notebook(folder, notebook, cells)
     bn.write_metadata(
@@ -195,6 +220,17 @@ def main(argv: list[str] | None = None) -> int:
         choices=sorted(bn.OUTPUT_FAMILIES),
         default="llama",
     )
+    parser.add_argument(
+        "--data-version",
+        choices=list(bn.DATA_VERSIONS),
+        default="v2",
+        help="Dataset version for prompts/training rows (default v2; v3 uses eval_prompts_v3.jsonl)",
+    )
+    parser.add_argument(
+        "--prompts-file",
+        default=None,
+        help="Override the prompts filename inside the attached dataset",
+    )
     args = parser.parse_args(argv)
     if not args.kaggle_username or "/" in args.kaggle_username:
         parser.error("--kaggle-username must be a plain Kaggle username")
@@ -214,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
         private=not args.public,
         output_family=args.output_family,
         dataset_slug=args.dataset_slug,
+        data_version=args.data_version,
+        prompts_file=args.prompts_file,
     ):
         print("Built", folder)
     return 0
