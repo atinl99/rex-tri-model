@@ -226,7 +226,39 @@ Space and CLI/router; it can be disabled only programmatically
   `docs/SME_LEVEL3_ADVANCEMENT.md` and `docs/GOVERNANCE.md` for the governed
   pilot interpretation.
 
-## 8. Reproduce
+## 8. Artifact integrity incident (post-upload, caught by deployment smoke)
+
+After the v3 weights were relayed to the Hub, the first v3 Space deploy
+(commit `85186f1`) built successfully but crashed at startup while loading the
+Reasoner:
+
+```text
+safetensors._safetensors_rust.SafetensorError:
+Error while deserializing header: incomplete metadata, file not fully covered
+```
+
+Investigation showed Reasoner shard 7
+(`model-00007-of-00008.safetensors`) was a **truncated resume artifact**: an
+earlier relay process had been killed mid-download and the Kaggle CLI's
+multi-attempt resume left a 648,019,968-byte file whose header keys parsed and
+whose byte size matched the uploaded copy, but whose data offsets described
+the full ~970 MB shard. Size-only upload verification and a header-key-only
+check both missed it. The shard was re-downloaded cleanly
+(970,020,864 bytes), validated by opening it with the real
+`safetensors` Rust implementation (`safe_open(framework="numpy")`, 73/73
+tensors), re-uploaded and re-verified from the Hub.
+
+As a stronger, disk-cheap audit, `out/check_remote_headers.py` performs an
+HTTP range/stream header read of every shard in all three merged repos and
+verifies `8 + header_len + max(data_offsets_end) == remote file size` plus
+index key coverage. All 19 shards (Coder 7, Reasoner 8, Output 4) pass. The
+re-deployed Space (commit `162ab5b`) then loaded all three models and passed
+the text + guard smokes described in the README. This incident is retained
+here as evidence that byte-size verification alone is insufficient and that
+deployment smoke testing adds real assurance; it does **not** change the
+model evaluation numbers above.
+
+## 9. Reproduce
 
 ```powershell
 # build + verify corpora
@@ -243,5 +275,10 @@ python -m unittest discover -s tests
 ```
 
 Raw working files referenced above live under `out/` in the build workspace and
-are not published to GitHub or the Space (by design). Published copies of the
-data, code and documented results are on Hugging Face and GitHub.
+are not published to GitHub or the Space (by design). The raw generations,
+score summaries and kernel logs for all four runs (v3 adapters, v2 adapters on
+the v3 set, original v2 and v1 runs, including the v3-rubric re-scores) are
+archived on the dataset Hub at
+[`Atinl99/rex-tri-datasets` → `evaluation/`](https://huggingface.co/datasets/Atinl99/rex-tri-datasets/tree/main/evaluation)
+with an index README. Published copies of the data, code and documented
+results are on Hugging Face and GitHub.

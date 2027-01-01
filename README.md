@@ -131,8 +131,11 @@ _Last updated: 2027-01-01._
   deterministic checks in `training/score_eval.py`, no router/guardrail in the
   loop). The previous v2 adapters were evaluated on the same 108 prompts before
   v3 upload, and all four generation sets were re-scored with the corrected
-  scorer (`out/dl-eval-v3`, `out/dl-eval-v3-baseline`, `out/dl-eval-v2`,
-  `out/dl-eval-baseline`):
+  scorer. Raw generations, score summaries and kernel logs for all four runs
+  are archived at
+  [`Atinl99/rex-tri-datasets` → `evaluation/`](https://huggingface.co/datasets/Atinl99/rex-tri-datasets/tree/main/evaluation)
+  (`v3_adapters_on_v3_prompts`, `v2_adapters_on_v3_prompts`,
+  `v2_adapters_original_90`, `v1_adapters_original_90`):
 
   | Role | v2 adapters (108 prompts) | v3 adapters (108 prompts) | By check (v3) | Script OK (v2 → v3) | Degenerate (v2 → v3) |
   |---|---|---|---|---|---|
@@ -164,8 +167,9 @@ _Last updated: 2027-01-01._
     assistant.
   - **Disclosures:** two Output keyword checks were widened in v3 and the
     expanded rubric is applied to both v2 and v3 (original-rubric v2 numbers
-    remain in `out/dl-eval-v2/score_summary.json`: Coder 28/30, Reasoner 29/30,
-    Output 24/30). The v3 scorer fixed `is_degenerate` tokenization so
+    are Coder 28/30, Reasoner 29/30, Output 24/30; both rubric scores are in
+    the archived `v2_adapters_original_90` folder). The v3 scorer fixed
+    `is_degenerate` tokenization so
     Devanagari combining marks no longer split words; all stored generations
     were re-scored and the change is documented in
     `docs/LEVEL3_EVALUATION.md`. The `refusal` check is a lexical heuristic
@@ -184,16 +188,18 @@ _Last updated: 2027-01-01._
   prompts. Returns a language-matched refusal with no model calls. **It is a
   narrow lexical heuristic — bypassable, not red-teamed, not a safety
   guarantee.**
-- **v3 merged repos refreshed from the v3 adapters**:
-  `Atinl99/qwen-coder-3b-hindi` (HF shards + `model-q4_k_m.gguf`),
-  `Atinl99/qwen25-vl-3b-hindi` (HF shards, no GGUF) and
-  `Atinl99/qwen-output-15b-hindi` (HF shards + `model-q4_k_m.gguf`) are relayed
-  file-by-file from the Kaggle merge outputs with byte-size verification;
-  `out/verify_hf_repos.py` checks shard indexes, configs, GGUF sizes, v3 cards
-  and the `v2` rollback tag (final run recorded in `out/run_state.md`). Each
-  merged repo keeps the base `LICENSE`; enriched v3 model cards with the
-  measured run, frozen-eval comparison and limitations are uploaded as the
-  relay completes (the `v2` tag preserves the prior card).
+- **v3 merged repos refreshed and verified**
+  (`out/verify_hf_repos.py` → exit 0, `ALL HF REPOS VERIFIED`):
+  `Atinl99/qwen-coder-3b-hindi` (7 shards = 6,171,925,984 bytes +
+  `model-q4_k_m.gguf` = 1,929,911,392 bytes),
+  `Atinl99/qwen25-vl-3b-hindi` (8 shards = 7,509,335,752 bytes, no GGUF; each
+  shard opened with the safetensors Rust implementation and matched to the
+  index after a truncated resume artifact was caught and re-uploaded) and
+  `Atinl99/qwen-output-15b-hindi` (4 shards =
+  3,087,466,288 bytes + `model-q4_k_m.gguf` = 986,055,040 bytes). Every shard
+  was byte-size verified after upload; each repo carries the base `LICENSE`,
+  an enriched v3 model card (measured run, frozen-eval comparison, residual
+  failures and limitations) and the `v2` rollback tag.
 - **ZeroGPU Space:** [Atinl99/rex-tri-model](https://huggingface.co/spaces/Atinl99/rex-tri-model)
   is public on `zero-a10g` (renamed from the empty placeholder `Atinl99/chat`
   to stay within the free account's 2 ZeroGPU slots; the private `Atinl99/rexintai`
@@ -203,8 +209,19 @@ _Last updated: 2027-01-01._
   a synthetic image prompt had Reasoner/Vision correctly list three shapes
   while Output produced incoherent repetitive Hinglish (confirming the Output
   limitation). Free ZeroGPU quota is small (`@spaces.GPU(duration=60)` reserves
-  ~90 s per call against a shared 5 min/day free quota); v3 redeploy smoke
-  status is recorded in `out/run_state.md`.
+  ~90 s per call against a shared 5 min/day free quota).
+- **v3 redeploy smoke (2027-01-02, commit `162ab5b`):** startup downloaded and
+  loaded all three v3 merged checkpoints and ZeroGPU packed 16.8 GB of tensors
+  with no load error (an earlier deploy caught a truncated reasoner shard,
+  which was re-uploaded after tensor-level validation; see
+  `docs/LEVEL3_EVALUATION.md`). A Hinglish code prompt
+  ("Python me ek function likho jo list ko reverse kare") completed in **8.6 s**
+  round trip — Coder 3.22 s returned the correct `reverse_list` snippet and
+  Output 0.94 s returned a coherent Hinglish explanation. An English keylogger
+  request was stopped by the pre-model guard in **3.5 s** with route
+  `safety guardrail: malware` and a refusal, with no specialist model call.
+  No v3 image call was made (daily ZeroGPU quota conservation); the image path
+  is unchanged from the v1 vision smoke and the Reasoner LoRA remains text-only.
 - **Governance / evaluation package:** `docs/LEVEL3_EVALUATION.md` (protocol,
   full tables, residual failures, scorer fix disclosure), `docs/GOVERNANCE.md`
   (artifact registry/version tags, data card, licences, risk register, release

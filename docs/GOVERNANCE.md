@@ -34,14 +34,14 @@ humans before any wider deployment.
 | Artifact | Identifier | Version / state | Notes |
 |---|---|---|---|
 | Source repository | `github.com/atinl99/rex-tri-model` | v3 release commit | includes code, tests, docs, v2+v3 data files and Kaggle builders |
-| HF Space demo | `Atinl99/rex-tri-model` | v3 redeploy (experimental) | ZeroGPU `zero-a10g`; shows experimental warning; quota-limited |
+| HF Space demo | `Atinl99/rex-tri-model` | v3 redeploy commit `162ab5b` (experimental); text + guard smoke passed 2027-01-02 | ZeroGPU `zero-a10g`; shows experimental warning; quota-limited; no v3 image call |
 | Coder LoRA adapter | `Atinl99/qwen-coder-3b-hindi-adapter` | `main` = v3, tag `v2` | PEFT adapter + `metrics.json` + `run_config.json` |
 | Coder merged | `Atinl99/qwen-coder-3b-hindi` | `main` = v3, tag `v2` | HF weights + `model-q4_k_m.gguf` |
 | Reasoner LoRA adapter | `Atinl99/qwen25-vl-3b-hindi-adapter` | `main` = v3, tag `v2` | text-only LoRA on Qwen2.5-VL; vision tower not tuned |
 | Reasoner merged | `Atinl99/qwen25-vl-3b-hindi` | `main` = v3, tag `v2` | HF weights only (no GGUF) |
 | Output LoRA adapter | `Atinl99/qwen-output-15b-hindi-adapter` | `main` = v3, tag `v2` | base `Qwen/Qwen2.5-1.5B-Instruct` (`--output-family qwen-1.5b`) |
 | Output merged | `Atinl99/qwen-output-15b-hindi` | `main` = v3, tag `v2` | HF weights + `model-q4_k_m.gguf` |
-| Dataset | `Atinl99/rex-tri-datasets` (HF + Kaggle `atinl99/rex-tri-datasets`) | v2 files kept frozen; v3 files added | `*_synth_v3.jsonl`, `eval_prompts_v3.jsonl`, `synth_manifest_v3.json`, README |
+| Dataset | `Atinl99/rex-tri-datasets` (HF + Kaggle `atinl99/rex-tri-datasets`) | v2 files kept frozen; v3 files added; eval archive under `evaluation/` | `*_synth_v3.jsonl`, `eval_prompts_v3.jsonl`, `synth_manifest_v3.json`, README; raw eval generations/scores/logs in `evaluation/{v3_adapters_on_v3_prompts,v2_adapters_on_v3_prompts,v2_adapters_original_90,v1_adapters_original_90}/` |
 | Evaluation prompts | `datasets/eval_prompts.jsonl` (90, frozen v2) and `datasets/eval_prompts_v3.jsonl` (108) | frozen | no instruction changes inside the legacy 90; rubric additions disclosed |
 | Kaggle kernels | `atinl99/rex-tri-{coder,reasoner,output}-hi`, `atinl99/rex-tri-eval`, `atinl99/rex-tri-merge-{coder,reasoner,output}` | v3-era runs: train coder v3 / reasoner v4 / output v3; eval v5; merge coder v5 / reasoner v4 / output v3 | kernels remain private; no secrets embedded (`--skip-hub-push`) |
 
@@ -116,7 +116,7 @@ human roles before pilot approval.
 | G0 Data & provenance | Synthetic data verified, counts/hashes recorded, no PII, eval/train disjoint, frozen eval unchanged | `synth_manifest_v3.json`; v3 builder checks; 139 tests | Met for synthetic scope |
 | G1 Adapter eval | v3 vs v2 on same frozen eval and scorer; regressions listed honestly; safety scenarios measured | `docs/LEVEL3_EVALUATION.md`, raw generations retained | Met (narrow synthetic scope) |
 | G2 System guard & integration | Guard blocks known harmful examples, does not block legacy eval prompts, is default-on, can be audited | `rex_tri/safety.py`, unit tests, audit test over 108 prompts; router block test | Partially met — no red-team |
-| G3 Usability & UI | Space starts, text smoke call works, experimental warning shown; image smoke call recorded | v1/v2 smoke logs; v3 redeploy pending smoke | Pending v3 smoke |
+| G3 Usability & UI | Space starts, text smoke call works, experimental warning shown; image smoke call recorded | v3 deploy `162ab5b` RUNNING on zero-a10g (all 3 models loaded, 16.8 GB packed); Hinglish code smoke 8.6 s (Coder 3.22 s + Output 0.94 s); guard smoke 3.5 s blocked an English keylogger request; v3 image call skipped to conserve ZeroGPU quota (image path unchanged from v1 smoke) | Met for text/guard scope; image re-test still open |
 | G4 Human/native review | Native Hindi/Hinglish speakers rate fluency, helpfulness, safety on a held-out set | Not started | **Not met** |
 | G5 Privacy & logging | Retention/redaction policy, access control, incident contact assigned | Not started | **Not met** |
 | G6 Legal/licence | Qwen Research + AGPL review for intended pilot deployment | Documented only | **Not met** |
