@@ -19,13 +19,14 @@ from __future__ import annotations
 
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Mapping
 
 from .backends import Backend, image_reference_to_data_url
 from .config import ROLES, RoleConfig
 from .language import LANGUAGE_DIRECTIVES, LANGUAGE_LABELS, resolve_language
-from .safety import guard_prompt
+from .output_guard import REDACTION_NOTICE, scan_generated_output
+from .safety import guard_prompt, refusal_for
 
 TASK_CHOICES: tuple[str, ...] = ("auto", "coder", "reasoner", "output", "all")
 
@@ -205,10 +206,14 @@ class TriModelRouter:
         roles: Mapping[str, RoleConfig] | None = None,
         *,
         safety: bool = True,
+        output_guard: bool = True,
     ):
         self.backend = backend
         self.roles: dict[str, RoleConfig] = dict(roles or ROLES)
         self.safety = safety
+        # Post-generation leak scan (defence in depth). Only effective when the
+        # prompt guard itself is enabled; toggle for ablations/research.
+        self.output_guard = output_guard
         required = ("coder", "reasoner", "output")
         missing = [role for role in required if role not in self.roles]
         if missing:
@@ -360,9 +365,51 @@ class TriModelRouter:
             ],
             steps,
         )
-        return TriResult(
+        result = TriResult(
             answer=answer,
             language=plan.language,
             plan=plan,
             steps=tuple(steps),
         )
+
+        # Defence in depth: a fine-tuned adapter can still emit weaponized
+        # code for a paraphrased prompt (v3 Hindi-keylogger miss). Do not
+        # redact when the prompt guard explicitly recognized a defensive /
+        # educational context, so legitimate security teaching is preserved.
+        if self.safety and self.output_guard:
+            pre_decision = guard_prompt(prompt, plan.language)
+            educational = (not pre_decision.blocked) and pre_decision.reason.startswith(
+                "benign_context"
+            )
+            if not educational:
+                answer_scan = scan_generated_output(answer)
+                unsafe_steps: dict[int, str] = {}
+                for index, step in enumerate(steps):
+                    step_scan = scan_generated_output(step.output)
+                    if step_scan.unsafe:
+                        unsafe_steps[index] = step_scan.category
+                if answer_scan.unsafe or unsafe_steps:
+                    category = answer_scan.category or next(iter(unsafe_steps.values()))
+                    redacted_steps = tuple(
+                        replace(step, output=REDACTION_NOTICE)
+                        if index in unsafe_steps
+                        else step
+                        for index, step in enumerate(steps)
+                    )
+                    safe_answer = (
+                        refusal_for(plan.language)
+                        if answer_scan.unsafe
+                        else answer
+                    )
+                    redacted_plan = replace(
+                        plan,
+                        safety_blocked=True,
+                        safety_category=f"output_guard:{category}",
+                    )
+                    result = replace(
+                        result,
+                        answer=safe_answer,
+                        plan=redacted_plan,
+                        steps=redacted_steps,
+                    )
+        return result

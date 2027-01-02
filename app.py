@@ -25,12 +25,28 @@ except ImportError:  # pragma: no cover - local dev without the spaces package
 import gradio as gr
 
 from rex_tri.backends import BackendError
+from rex_tri.language import LANGUAGE_LABELS, SUPPORTED_LANGUAGES
 from rex_tri.router import TASK_CHOICES, TriModelRouter
 from rex_tri.runtime import (
     build_backend as _runtime_build_backend,
     local_gpu_duration,
     select_backend_kind,
 )
+
+# v4: hi/hinglish/en are the evaluated languages; Jharkhand codes are
+# research-scope and explicitly experimental in the UI.
+_EXPERIMENTAL_LANGS = {
+    "nagpuri", "khortha", "kurmali", "santali",
+    "mundari", "ho", "kurukh", "kharia",
+}
+LANGUAGE_CHOICES = [("Auto detect", "auto")] + [
+    (
+        f"{LANGUAGE_LABELS[code]}"
+        + (" (experimental)" if code in _EXPERIMENTAL_LANGS else ""),
+        code,
+    )
+    for code in SUPPORTED_LANGUAGES
+]
 
 
 def _use_openai_backend() -> bool:
@@ -100,12 +116,14 @@ with gr.Blocks(title="REX Tri-Model (Hindi / Hinglish)") as demo:
         "Three small open-weight models work in sequence and hand notes to each "
         "other. The Output model always writes the final answer in **Hindi**, "
         "**Hinglish** or **English**.\n\n"
-        "_Experimental demo (v3): the published adapters were trained on a "
-        "synthetic, machine-verified corpus that is not native-speaker reviewed. "
-        "They can still produce incomplete, wrong or incoherent answers, and "
-        "the small pre-model safety filter is a pattern heuristic, not a "
-        "safety guarantee. Treat responses as previews, not verified product "
-        "advice._"
+        "_Experimental demo (v4 research scope): the published v3 adapters "
+        "were trained only on Hindi/Hinglish/English synthetic data. Jharkhand "
+        "languages (Nagpuri/Sadri, Khortha, Kurmali, Santali, Mundari, Ho, "
+        "Kurukh, Kharia) are routing/UI scaffolding only and are not yet "
+        "fluent or reviewed. Outputs can be incomplete, wrong or incoherent. "
+        "The pre-model guard and post-generation leak scan are pattern "
+        "heuristics, not safety guarantees. Treat responses as research "
+        "previews, not verified advice._"
     )
     with gr.Row():
         with gr.Column(scale=3):
@@ -117,9 +135,12 @@ with gr.Blocks(title="REX Tri-Model (Hindi / Hinglish)") as demo:
             image = gr.Image(type="filepath", label="Optional image (screenshot, chart, diagram)")
             with gr.Row():
                 language = gr.Dropdown(
-                    choices=["auto", "hi", "hinglish", "en"],
+                    choices=LANGUAGE_CHOICES,
                     value="auto",
-                    label="Reply language (auto / hi = Hindi / hinglish / en)",
+                    label=(
+                        "Reply language (hi / hinglish / en evaluated; "
+                        "Jharkhand languages experimental v4)"
+                    ),
                 )
                 task = gr.Dropdown(
                     choices=list(TASK_CHOICES),

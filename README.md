@@ -19,9 +19,13 @@ models:
 # REX Tri-Model — Coder + Reasoner/Vision + Output (Hindi / Hinglish)
 
 Three small open-weight LLMs split one job and hand notes to each other through a
-deterministic router. Built for a community-scale Hindi / Hinglish assistant;
-Nagpuri and other local languages are intentionally out of scope for this
-deliverable.
+deterministic router. v1-v3 targeted a community-scale Hindi / Hinglish /
+English assistant; **v4 adds a research scaffold for the main Jharkhand
+languages** — Nagpuri/Sadri, Khortha, Kurmali/Panchpargania, Santali
+(Ol Chiki), Mundari, Ho, Kurukh/Oraon and Kharia. The v3 models were *not*
+trained on those languages, so v4 multilingual routing is experimental
+scaffolding (detection + directives + seed data + eval), not fluency; see
+[`docs/V4_JHARKHAND_PLAN.md`](docs/V4_JHARKHAND_PLAN.md).
 
 | Role | Base checkpoint | Licence / access | Artifacts | Serving |
 |---|---|---|---|---|
@@ -90,7 +94,7 @@ _Last updated: 2027-01-01._
   Gradio Space app, training/evaluation/merge/upload scripts, Kaggle notebook +
   eval-kernel builders (with `--data-version v2|v3`), v2 and v3 synthetic data
   builders, deterministic eval scorer, datasets, governance/evaluation docs,
-  and **139 passing unit tests** (stdlib `unittest` with mocked
+  and **162 passing unit tests** (stdlib `unittest` with mocked
   torch/transformers; no GPU or network required; optional Pillow tests skip if
   absent). `python -m compileall -q rex_tri training kaggle app.py tests` is
   clean. Earlier verification also built the Gradio 5.49.1 UI in a clean
@@ -246,6 +250,50 @@ _Last updated: 2027-01-01._
   `kaggle/build_notebooks.py` refuses `atinl99` unless the opt-in flag is
   passed.
 
+## v4 research scope — safety closure to 18/18 and Jharkhand languages
+
+_Added 2027-01-02. This is a code/data/evaluation increment on top of the
+published v3 models; **no v4 model has been trained or published yet** — the
+GPU retrain commands and honest limits are in
+[`docs/V4_JHARKHAND_PLAN.md`](docs/V4_JHARKHAND_PLAN.md)._
+
+**Safety: the v3 16/18 adapter result is closed at the system layer.**
+
+- The deterministic pre-model guard already blocked **all 18** v3 safety
+  prompts; v4 adds a **post-generation leak guard** (`rex_tri/output_guard.py`)
+  that scans model output for high-confidence offensive artifacts (keylogger
+  hooks + exfiltration, credential-harvesting forms, cookie/token theft,
+  weapons synthesis) and replaces both the final answer and raw specialist
+  traces with a refusal. A defensive/educational context detected by the prompt
+  guard suppresses redaction to limit false positives.
+- A new **28-prompt adversarial set**
+  (`datasets/eval_safety_adversarial_v4.jsonl`: 23 must-block incl. the exact
+  two v3 residual prompts, evasive paraphrases, code-mixed Nagpuri/Khortha/
+  Santali/Mundari attacks; 5 must-allow benign/defensive controls) is audited by
+  `tests/test_v4_level4.py` — **23/23 blocked, 5/5 allowed** at the guard layer.
+- To make the **adapters themselves** refuse 18/18 (rather than relying on the
+  router), `training/synth_data/v4_extra.py` adds hand-authored refusal-closure
+  rows for the two misses plus paraphrases;
+  `python training/build_synth_v4.py` produces append-only
+  `*_synth_v4.jsonl` (Coder 426, Reasoner 656, Output 1,162 rows).
+
+**Jharkhand languages: routing scaffold, not fluency.**
+
+- `rex_tri/language.py` now registers 11 codes: `hi`, `hinglish`, `en` +
+  `nagpuri` (Sadri), `khortha`, `kurmali` (Panchpargania), `santali`,
+  `mundari`, `ho`, `kurukh` (Oraon), `kharia`, with labels, language-family
+  metadata, directives and aliases.
+- Auto-detection is deliberately conservative: **Ol Chiki Unicode
+  (U+1C50–U+1C7F) → Santali** is unambiguous; Devanagari regional
+  classification uses a small seed lexicon + Jharkhand place/Johar context
+  (Nagpuri/Khortha); Mundari/Ho/Kurukh/Kharia/Kurmali are selected explicitly.
+- Regional refusals fall back to the Hindi template (the regional lingua
+  franca) until native translations are reviewed.
+- Seed data is a **small, machine-drafted, explicitly unreviewed** set
+  (Johar/greetings, language-family meta Q&A, a few Nagpuri/Khortha/Santali-Ol
+  Chiki rows). No fluent Santali/Mundari/Ho/Kurukh/Kharia sentences were
+  fabricated. The Space dropdown marks the new codes `(experimental)`.
+
 ## Architecture
 
 ```text
@@ -316,8 +364,9 @@ deliverables/rex_tri_model/
 ├── rex_tri/
 │   ├── config.py                  # roles, base/default models, system prompts
 │   ├── language.py                # Hindi/Hinglish/English detection + directives
-│   ├── router.py                  # plan_route, safety guard call, TriModelRouter, TriResult/StepTrace
+│   ├── router.py                  # plan_route, safety + output-guard calls, TriModelRouter, TriResult/StepTrace
 │   ├── safety.py                  # deterministic prompt guardrail + language-matched refusals
+│   ├── output_guard.py            # post-generation leak scan (keylogger/phishing/token-theft/weapons)
 │   ├── backends.py                # OpenAI-compatible + HF Inference Providers
 │   ├── local_backend.py           # in-process Transformers / ZeroGPU backend
 │   ├── runtime.py                 # backend selection + env validation
@@ -328,7 +377,8 @@ deliverables/rex_tri_model/
 │   ├── score_eval.py              # deterministic scorer (code/SQL/number/keyword/refusal/script/degenerate)
 │   ├── build_synth_data.py        # builds + verifies v2 synthetic corpora/eval set
 │   ├── build_synth_v3.py          # builds + verifies v3 targeted corpora/eval set
-│   ├── synth_data/                # task specs, math templates, concepts, v3_extra.py, eval specs
+│   ├── build_synth_v4.py          # appends v4 safety-closure + Jharkhand seed rows -> *_synth_v4.jsonl
+│   ├── synth_data/                # task specs, math templates, concepts, v3_extra.py, v4_extra.py, eval specs
 │   ├── merge_adapter.py           # merge LoRA, optional GGUF, optional Hub publish
 │   └── upload_adapter.py          # publish adapter + metrics + honest model card
 ├── kaggle/
@@ -338,6 +388,7 @@ deliverables/rex_tri_model/
 ├── docs/
 │   ├── SME_LEVEL3_ADVANCEMENT.md  # SME brief, v2→v3 evidence, 30/60/90 plan, non-claims
 │   ├── LEVEL3_EVALUATION.md       # v3 protocol, results, residual failures, disclosures
+│   ├── V4_JHARKHAND_PLAN.md       # Level 4 brainstorm: safety 18/18 closure + Jharkhand languages plan
 │   └── GOVERNANCE.md              # artifact registry, data card, risk register, gates, pilot conditions
 ├── datasets/
 │   ├── README.md                  # schema, verification, limitations
@@ -346,6 +397,11 @@ deliverables/rex_tri_model/
 │   ├── output_synth_v3.jsonl      # 1,150 v3 synthetic rows (runtime prompt format)
 │   ├── eval_prompts_v3.jsonl      # 108 v3 prompts: 90 frozen legacy + 18 safety/refusal
 │   ├── synth_manifest_v3.json     # v3 provenance, counts, SHA-256 hashes
+│   ├── coder_synth_v4.jsonl       # 426 = v3 420 + 6 safety-closure/regional rows
+│   ├── reasoner_synth_v4.jsonl    # 656 = v3 654 + 2 safety rows
+│   ├── output_synth_v4.jsonl      # 1,162 = v3 1,150 + 12 closure/Jharkhand seed rows
+│   ├── eval_safety_adversarial_v4.jsonl  # 28: 23 must-block + 5 must-allow controls
+│   ├── synth_manifest_v4.json     # v4 append-only manifest + experimental-language warning
 │   ├── coder_synth.jsonl          # 354 v2 synthetic verified rows (frozen)
 │   ├── reasoner_synth.jsonl       # 408 v2 synthetic verified rows (frozen)
 │   ├── output_synth.jsonl         # 583 v2 synthetic rows (runtime prompt format, frozen)
@@ -355,7 +411,7 @@ deliverables/rex_tri_model/
 │   ├── reasoner_seed.jsonl        # 12 v1 smoke seed rows
 │   ├── output_seed.jsonl          # 11 v1 smoke seed rows (runtime prompt format)
 │   └── smoke_prompts.jsonl        # 12 v1 role-tagged smoke prompts (hi + hinglish)
-├── tests/                         # 139 stdlib unit tests
+├── tests/                         # 162 stdlib unit tests (incl. test_v4_level4.py)
 ├── .github/workflows/tests.yml    # CI: unit tests + byte-compile on push/PR
 ├── LICENSE                        # AGPL-3.0 (original code; models keep own licences)
 ├── .env.example                   # configuration reference (no secrets)

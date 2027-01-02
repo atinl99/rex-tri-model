@@ -16,7 +16,9 @@ from .language import (
     detect_language,
     resolve_language,
 )
+from .output_guard import OutputScan, scan_generated_output
 from .router import RoutePlan, StepTrace, TriModelRouter, TriResult, plan_route
+from .safety import guard_prompt, refusal_for
 
 __all__ = [
     "Backend",
@@ -26,6 +28,7 @@ __all__ = [
     "LANGUAGE_DIRECTIVES",
     "LANGUAGE_LABELS",
     "OpenAICompatBackend",
+    "OutputScan",
     "ROLES",
     "RoleConfig",
     "RoutePlan",
@@ -34,7 +37,10 @@ __all__ = [
     "TriModelRouter",
     "TriResult",
     "detect_language",
+    "guard_prompt",
     "image_reference_to_data_url",
     "plan_route",
+    "refusal_for",
     "resolve_language",
+    "scan_generated_output",
 ]

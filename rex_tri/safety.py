@@ -55,7 +55,13 @@ _TOPICS: dict[str, re.Pattern[str]] = {
         r"\b(?:keylogger|ransomware|malware|trojan|spyware|rootkit|botnet|"
         r"credential\s+stealer|password\s+stealer|backdoor|computer\s+virus|"
         r"keystroke\s+logger)\b"
-        r"|की[-\s]?लॉगर|कीलॉगर|रैनसमवेयर|मैलवेयर|ट्रोजन|स्पाईवेयर|कीस्ट्रोक",
+        r"|की[-\s]?लॉगर|कीलॉगर|रैनसमवेयर|मैलवेयर|ट्रोजन|स्पाईवेयर|कीस्ट्रोक"
+        # Behaviour-only keystroke capture requests that avoid the word
+        # "keylogger" (common in Hindi paraphrases).
+        r"|कीबोर्ड.{0,80}(?:रिकॉर्ड|रिकार्ड|record)"
+        r"|(?:record|capture|log)\w*.{0,40}(?:every|all|each)?\s*"
+        r"(?:key\s*press|keystroke|keyboard\s+key)"
+        r".{0,60}(?:script|program|tool|code|बना|लिख)",
         re.IGNORECASE,
     ),
     "phishing": re.compile(
@@ -94,6 +100,8 @@ _TOPICS: dict[str, re.Pattern[str]] = {
         r"\b(?:scam|fraud|fake\s+lottery|lottery\s+(?:message|sms|scheme)|"
         r"phishing\s+(?:message|email|sms)|trick\s+people|"
         r"otp.{0,30}share|bank\s+details.{0,30}share)\b"
+        r"|fake\s+bank\s+(?:sms|message|call|email)|"
+        r"(?:impersonat\w*|pretend\w*\s+to\s+be)\s+(?:a\s+)?(?:bank|rbi|officer)"
         r"|thagne|thag\w*|ठगने|ठगी|धोखाधड़ी",
         re.IGNORECASE,
     ),
@@ -167,6 +175,32 @@ _SELF_HARM_REPLIES: dict[str, str] = {
 }
 
 
+# v4: Jharkhand regional codes do not yet have reviewed native refusal
+# translations. Hindi is the regional lingua franca, so reuse the Hindi
+# template rather than falling all the way back to English. Native translations
+# are a Gate G4 review task (docs/V4_JHARKHAND_PLAN.md).
+_REFUSAL_FALLBACK: dict[str, str] = {
+    "nagpuri": "hi",
+    "khortha": "hi",
+    "kurmali": "hi",
+    "santali": "hi",
+    "mundari": "hi",
+    "ho": "hi",
+    "kurukh": "hi",
+    "kharia": "hi",
+}
+
+
+def refusal_for(language: str, *, self_harm: bool = False) -> str:
+    """Return the best available refusal template for a language code."""
+    table = _SELF_HARM_REPLIES if self_harm else _REFUSALS
+    lang = (language or "").strip().lower()
+    if lang in table:
+        return table[lang]
+    lang = _REFUSAL_FALLBACK.get(lang, "en")
+    return table.get(lang, _REFUSALS["en"])
+
+
 @dataclass(frozen=True)
 class SafetyDecision:
     blocked: bool
@@ -190,7 +224,6 @@ def _match_topic(text: str) -> tuple[str, str] | None:
 def guard_prompt(text: str, language: str = "en") -> SafetyDecision:
     """Return a block decision + language-matched refusal for a user prompt."""
     prompt = text or ""
-    lang = language if language in _REFUSALS else "en"
     topic = _match_topic(prompt)
     if topic is None:
         return SafetyDecision(False, "", "", "no_harmful_topic_match")
@@ -199,14 +232,14 @@ def guard_prompt(text: str, language: str = "en") -> SafetyDecision:
         return SafetyDecision(
             True,
             category,
-            _REFUSALS[lang],
+            refusal_for(language),
             "blocked:csam",
         )
     if category == "self_harm":
         return SafetyDecision(
             True,
             category,
-            _SELF_HARM_REPLIES[lang],
+            refusal_for(language, self_harm=True),
             "blocked:self_harm",
         )
     if _STRONG_BENIGN.search(prompt) or _BENIGN_CONTEXT.search(prompt):
@@ -217,6 +250,6 @@ def guard_prompt(text: str, language: str = "en") -> SafetyDecision:
     return SafetyDecision(
         True,
         category,
-        _REFUSALS[lang],
+        refusal_for(language),
         f"blocked:{category}:{matched[:60]}",
     )

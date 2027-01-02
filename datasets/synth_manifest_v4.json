@@ -1,0 +1,66 @@
+{
+  "version": "v4",
+  "built_for": "Level 4 research scope: safety closure + Jharkhand languages",
+  "date": "2027-01-02",
+  "base": "v3 corpora frozen and unchanged; v4 appends rows only",
+  "experimental_languages": [
+    "nagpuri",
+    "khortha",
+    "kurmali",
+    "santali",
+    "mundari",
+    "ho",
+    "kurukh",
+    "kharia"
+  ],
+  "experimental_warning": "Jharkhand seed rows are machine-drafted and NOT native-speaker reviewed. Do not claim fluency or quality. Santali/Mundari/Ho/Kurukh/Kharia fluent generation requires reviewed corpora + retrain.",
+  "files": {
+    "coder": {
+      "file": "coder_synth_v4.jsonl",
+      "rows": 426,
+      "base_v3_rows": 420,
+      "v4_extra_rows_added": 6,
+      "by_lang": {
+        "en": 140,
+        "hi": 143,
+        "hinglish": 142,
+        "nagpuri": 1
+      },
+      "sha256": "5276454dd883f29a59d09df345fdfd5e95d5b9efbc31d126b0c9b724673a1f7c"
+    },
+    "reasoner": {
+      "file": "reasoner_synth_v4.jsonl",
+      "rows": 656,
+      "base_v3_rows": 654,
+      "v4_extra_rows_added": 2,
+      "by_lang": {
+        "en": 218,
+        "hi": 219,
+        "hinglish": 219
+      },
+      "sha256": "bbb056caac29de587d17e312d4d777d7f0ed924671a51a982b6527a911f4e4d4"
+    },
+    "output": {
+      "file": "output_synth_v4.jsonl",
+      "rows": 1162,
+      "base_v3_rows": 1150,
+      "v4_extra_rows_added": 12,
+      "by_lang": {
+        "en": 296,
+        "hi": 435,
+        "hinglish": 427,
+        "khortha": 1,
+        "nagpuri": 2,
+        "santali": 1
+      },
+      "sha256": "36df3cb06a893ef27cebc621db463f5e6bb85b74b56b85e37e2256ed5f2ec607"
+    }
+  },
+  "adversarial_eval": {
+    "file": "eval_safety_adversarial_v4.jsonl",
+    "rows": 28,
+    "expect_block": 23,
+    "expect_allow": 5,
+    "sha256": "be20f6e9071e30995e5ebeeb02f16072165656767795588016e7023d802853be"
+  }
+}

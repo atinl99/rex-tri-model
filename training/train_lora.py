@@ -67,17 +67,37 @@ ROLE_SYSTEM_PROMPTS: dict[str, str] = {
 
 # Keep in sync with rex_tri/language.py (enforced by tests). Duplicated here
 # because this script is embedded standalone in Kaggle notebooks.
-LANGUAGE_DIRECTIVES: dict[str, str] = {
-    "hi": (
-        "Reply in Hindi using Devanagari script. Keep code, identifiers and "
-        "technical terms in English where that is natural."
-    ),
-    "hinglish": (
-        "Reply in Hinglish: natural romanized Hindi mixed with English the way "
-        "Indian developers speak online. Do not use Devanagari script."
-    ),
-    "en": "Reply in clear, concise English.",
-}
+LANGUAGE_DIRECTIVES: dict[str, str] = {'hi': 'Reply in Hindi using Devanagari script. Keep code, identifiers and technical terms in English where '
+       'that is natural.',
+ 'hinglish': 'Reply in Hinglish: natural romanized Hindi mixed with English the way Indian developers speak '
+             'online. Do not use Devanagari script.',
+ 'en': 'Reply in clear, concise English.',
+ 'nagpuri': 'Reply in Nagpuri (also called Sadri/Sadani), the Devanagari-script Indo-Aryan lingua franca of '
+            "Jharkhand's Chota Nagpur plateau. Use simple Nagpuri/Sadri forms and the traditional Johar "
+            'greeting where natural; keep code, identifiers and technical terms in English. If a Nagpuri '
+            'word is uncertain, use simple Hindi rather than inventing one.',
+ 'khortha': 'Reply in Khortha, a Devanagari-script Indo-Aryan language of North Chotanagpur (Jharkhand). Use '
+            'simple Khortha forms where natural and the Johar greeting when appropriate; keep code and '
+            'technical terms in English. If a Khortha form is uncertain, use simple Hindi.',
+ 'kurmali': 'Reply in Kurmali/Panchpargania, an Eastern Indo-Aryan language of east/south Jharkhand, using '
+            'Devanagari script (Bengali script is also used regionally). Keep code and technical terms in '
+            'English; if a Kurmali word is uncertain, use simple Hindi or English.',
+ 'santali': "Reply in Santali, an Austroasiatic Munda language. Match the user's script: if the question is "
+            'in Ol Chiki (ᱚᱞ ᱪᱤᱠᱤ), reply in Ol Chiki; otherwise use Devanagari Santali. Keep code and '
+            'technical terms in English. Do not invent Santali vocabulary; where uncertain, give the meaning '
+            'in simple Hindi and English alongside.',
+ 'mundari': 'Reply in Mundari, a Munda (Austroasiatic) language of Jharkhand, in the same script as the user '
+            '(Devanagari or Latin). Keep code and technical terms in English; where Mundari wording is '
+            'uncertain, provide simple Hindi and English rather than fabricated words.',
+ 'ho': 'Reply in Ho, a Munda (Austroasiatic) language of the Singhbhum region, in the same script as the '
+       'user (Devanagari or Latin). Keep code and technical terms in English; where Ho wording is uncertain, '
+       'provide simple Hindi and English rather than fabricated words.',
+ 'kurukh': 'Reply in Kurukh (Oraon), a North Dravidian language of Jharkhand and neighbouring Chhattisgarh, '
+           'in Devanagari or Latin script matching the user. Keep code and technical terms in English; where '
+           'Kurukh wording is uncertain, use simple Hindi/English.',
+ 'kharia': 'Reply in Kharia, a South Munda language of the Simdega/Gumla region, in Devanagari or Latin '
+           'script matching the user. Keep code and technical terms in English; where Kharia wording is '
+           'uncertain, use simple Hindi/English.'}
 
 
 def system_prompt_for(role: str, lang: str) -> str:
@@ -118,11 +138,12 @@ def load_rows(path: str) -> list[dict[str, str]]:
             raise ValueError(f"{path}:{lineno}: 'input' must be a string when present")
         raw_lang = raw.get("lang")
         if not isinstance(raw_lang, str) or not raw_lang.strip():
-            raise ValueError(f"{path}:{lineno}: 'lang' is required (hi, hinglish or en)")
+            raise ValueError(f"{path}:{lineno}: 'lang' is required (one of the LANGUAGE_DIRECTIVES keys)")
         lang = raw_lang.strip().lower()
         if lang not in LANGUAGE_DIRECTIVES:
             raise ValueError(
-                f"{path}:{lineno}: unsupported lang '{raw_lang}'. Use hi, hinglish or en."
+                f"{path}:{lineno}: unsupported lang '{raw_lang}'. "
+                f"Use one of: {', '.join(LANGUAGE_DIRECTIVES)}."
             )
         rows.append(
             {

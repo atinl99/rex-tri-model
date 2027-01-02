@@ -83,9 +83,16 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(resolve_language("HINGLISH", "Hello there"), "hinglish")
         self.assertEqual(resolve_language("EN", "नमस्ते दुनिया"), "en")
 
+    def test_resolve_language_accepts_jharkhand_codes(self):
+        # v4: Nagpuri and the other Jharkhand languages are first-class codes.
+        self.assertEqual(resolve_language("nagpuri", "Hello"), "nagpuri")
+        self.assertEqual(resolve_language("Sadri", "Hello"), "nagpuri")
+        self.assertEqual(resolve_language("santali", "Hello"), "santali")
+        self.assertEqual(resolve_language("kurukh", "Hello"), "kurukh")
+
     def test_resolve_language_rejects_unknown(self):
         with self.assertRaises(ValueError):
-            resolve_language("nagpuri", "Hello")
+            resolve_language("klingon", "Hello")
 
 
 class RoutePlanTests(unittest.TestCase):
